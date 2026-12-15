@@ -1,0 +1,45 @@
+// Mengambil tangkapan layar semua layar utama (terang dan gelap) memakai data contoh. Hanya untuk pemeriksaan visual.
+const { chromium } = require('playwright');
+const path = require('path');
+const os = require('os');
+const fs = require('fs');
+const { serve } = require('./serve.cjs');
+const out = process.env.SHOTS || path.join(os.tmpdir(), 'bukukas-shots');
+const W = +process.env.W || 390;
+fs.mkdirSync(out, { recursive: true });
+(async () => {
+  const s = await serve(path.resolve(__dirname, '..'), '/buku-kas/');
+  const b = await chromium.launch();
+  const errs = [];
+  for (const scheme of ['light', 'dark']) {
+    const ctx = await b.newContext({ viewport: { width: W, height: 844 }, deviceScaleFactor: 1, colorScheme: scheme });
+    const page = await ctx.newPage();
+    page.on('pageerror', e => errs.push(scheme + ' pageerror: ' + e.message));
+    page.on('console', m => { if (m.type() === 'error') errs.push(scheme + ' console: ' + m.text()); });
+    await page.goto(`http://127.0.0.1:${s.port}/buku-kas/`);
+    await page.waitForSelector('#view .win');
+    const shot = async name => { await page.waitForTimeout(150); await page.screenshot({ path: `${out}/${name}-${scheme}-${W}.png`, fullPage: name.startsWith('full-') }); };
+    await shot('00-welcome');
+    await page.click('[data-act="demo"]');
+    await page.waitForSelector('.lcd svg');
+    await shot('01-home');
+    await page.fill('#qText', 'kopi susu 18rb pakai gopay');
+    await shot('02-home-quick');
+    await page.fill('#qText', '');
+    await page.click('#startBtn'); await shot('03-menu'); await page.click('#menuOv', { position: { x: 5, y: 5 } });
+    await page.click('#fab'); await page.waitForSelector('#sheet:not([hidden])'); await shot('04-sheet'); await page.click('[data-act="sheet-close"].tbtn');
+    await page.click('.taskbar .tab[data-v="hist"]'); await shot('05-hist');
+    await page.click('.taskbar .tab[data-v="plan"]'); await shot('06-plan-budget');
+    await page.click('button[data-act="plan-tab"][data-v="goals"]'); await shot('full-07-plan-goals');
+    await page.click('button[data-act="plan-tab"][data-v="bills"]'); await shot('08-plan-bills');
+    await page.click('.taskbar .tab[data-v="report"]'); await shot('full-09-report');
+    await page.click('#startBtn'); await page.click('[data-act="go"][data-v="debts"]'); await shot('10-debts');
+    await page.click('[data-act="page-back"]'); await page.click('#startBtn'); await page.click('[data-act="go"][data-v="assets"]'); await shot('11-assets');
+    await page.click('[data-act="page-back"]'); await page.click('#startBtn'); await page.click('[data-act="go"][data-v="split"]');
+    await page.fill('#spSub', '240000'); await page.click('[data-act="sp-n"][data-v="1"]'); await shot('12-split');
+    await page.click('[data-act="page-back"]'); await page.click('#startBtn'); await page.click('[data-act="go"][data-v="settings"]'); await shot('full-13-settings');
+    await ctx.close();
+  }
+  console.log(errs.length ? errs.join('\n') : 'tanpa galat');
+  await b.close(); await s.close();
+})().catch(e => { console.error('GAGAL', e); process.exit(1); });

@@ -1,0 +1,270 @@
+// Uji unit logika uang. Jalankan: node tests/unit.mjs
+import assert from 'node:assert/strict';
+
+const mem = new Map();
+globalThis.localStorage = { getItem: k => mem.has(k) ? mem.get(k) : null, setItem: (k, v) => { mem.set(k, String(v)); }, removeItem: k => { mem.delete(k); }, clear: () => mem.clear() };
+const U = await import('../js/util.js');
+const P = await import('../js/parse.js');
+const C = await import('../js/calc.js');
+const S = await import('../js/store.js');
+const D = await import('../js/demo.js');
+const L = await import('../js/lcd.js');
+const IO = await import('../js/io.js');
+
+let ok = 0;
+const t = (name, fn) => { try { fn(); ok++; console.log('ok   ' + name); } catch (e) { console.error('GAGAL ' + name + '\n     ' + e.message); process.exitCode = 1; } };
+const fresh = () => { mem.clear(); S.load(); };
+const st = () => S.state();
+const bal = () => C.balances(st());
+
+t('format rupiah', () => {
+  assert.equal(U.grp(1234567), '1.234.567');
+  assert.equal(U.rp(25000), 'Rp 25.000');
+  assert.equal(U.rp(-5000), '−Rp 5.000');
+  assert.equal(U.short(7500000), '7,5 jt');
+  assert.equal(U.short(25000), '25 rb');
+  U.setHide(true); assert.equal(U.rp(1), 'Rp\u00a0••••••'); U.setHide(false);
+});
+t('tanggal', () => {
+  assert.equal(U.addMonthsClamp('2026-01-31', 1, 31), '2026-02-28');
+  assert.equal(U.addMonthsClamp('2024-01-31', 1, 31), '2024-02-29');
+  assert.equal(U.addMonthsClamp('2026-02-28', 1, 31), '2026-03-31');
+  assert.equal(U.addDays('2026-12-31', 1), '2027-01-01');
+  assert.equal(U.daysBetween('2026-12-13', '2026-12-20'), 7);
+  assert.equal(U.monthShift('2026-01', -1), '2025-12');
+  assert.equal(U.dueText('2026-12-16', '2026-12-13'), '3 hari lagi');
+  assert.equal(U.dueText('2026-12-11', '2026-12-13'), 'terlambat 2 hari');
+  assert.equal(U.dlabel('2026-12-12', '2026-12-13'), 'Kemarin');
+});
+t('ketikan cepat', () => {
+  const cases = [
+    ['makan siang 25rb', 25000, 'out', 'Makan & minum'], ['gaji +7,5jt', 7500000, 'in', 'Gaji'],
+    ['bensin 30.000 kemarin', 30000, 'out', 'Transportasi'], ['kopi 18', 18000, 'out', 'Makan & minum'],
+    ['nasi padang 2 porsi 30rb', 30000, 'out', 'Makan & minum'], ['Beli token listrik Rp 200.000', 200000, 'out', 'Tagihan'],
+    ['freelance desain 1.5jt', 1500000, 'in', 'Usaha'], ['+500rb angpao', 500000, 'in', 'Bonus'],
+    ['3 kopi 75k', 75000, 'out', 'Makan & minum'], ['tagihan wifi 330000', 330000, 'out', 'Tagihan']];
+  for (const [txt, amount, type, cat] of cases) {
+    const r = P.parseQuick(txt);
+    assert.deepEqual([r.amount, r.type, r.cat], [amount, type, cat], txt);
+  }
+  assert.equal(P.parseQuick('bensin 30.000 kemarin').yesterday, true);
+  assert.equal(P.parseQuick('kopi 18').scaled, true);
+  assert.equal(P.parseQuick('halo tanpa angka'), null);
+  const w = P.parseQuick('kopi 18rb pakai gopay', [{ id: 'w1', name: 'GoPay' }, { id: 'w2', name: 'BCA' }]);
+  assert.equal(w.wallet, 'w1'); assert.equal(w.note, 'Kopi');
+});
+
+t('saldo semua jenis transaksi', () => {
+  fresh();
+  const w1 = S.saveWallet({ name: 'Tunai', type: 'Tunai', start: 100000 }), w2 = S.saveWallet({ name: 'BCA', type: 'Bank', start: 1000000 });
+  const g1 = S.saveGoal({ name: 'Darurat', target: 1000000, start: 0, deadline: '' });
+  S.addTx({ type: 'in', amount: 500000, wallet: w2, cat: 'Gaji', date: '2026-12-01', note: 'Gaji' });
+  S.addTx({ type: 'out', amount: 30000, wallet: w1, cat: 'Makan & minum', date: '2026-12-02', note: 'Makan' });
+  S.addTx({ type: 'transfer', amount: 200000, wallet: w2, toWallet: w1, date: '2026-12-03' });
+  S.addTx({ type: 'save', dir: 1, amount: 100000, wallet: w2, goal: g1, date: '2026-12-04' });
+  S.addTx({ type: 'save', dir: -1, amount: 40000, wallet: w2, goal: g1, date: '2026-12-05' });
+  const b = bal();
+  assert.equal(b.bal[w1], 270000); assert.equal(b.bal[w2], 1240000); assert.equal(b.gs[g1], 60000);
+  const m = C.monthStats(st(), '2026-12');
+  assert.equal(m.in, 500000); assert.equal(m.out, 30000); assert.equal(m.save, 60000);
+  const nw = C.netWorth(st());
+  assert.equal(nw.total, 270000 + 1240000 + 60000);
+});
+
+t('aturan nabung otomatis (persen dan pembulatan)', () => {
+  fresh();
+  const w1 = S.saveWallet({ name: 'Tunai', type: 'Tunai', start: 100000 }), w2 = S.saveWallet({ name: 'BCA', type: 'Bank', start: 0 });
+  const g1 = S.saveGoal({ name: 'Darurat', target: 5000000, start: 0, deadline: '' });
+  S.setRules({ incomePct: 10, incomeGoal: g1, roundTo: 5000, roundGoal: g1 });
+  const ids = S.addTx({ type: 'in', amount: 1000000, wallet: w2, cat: 'Gaji', date: '2026-12-06', note: 'Gaji' });
+  assert.equal(ids.length, 2);
+  S.addTx({ type: 'out', amount: 23500, wallet: w1, cat: 'Makan & minum', date: '2026-12-07', note: 'Makan' });
+  let b = bal();
+  assert.equal(b.bal[w2], 900000); assert.equal(b.gs[g1], 101500); assert.equal(b.bal[w1], 100000 - 23500 - 1500);
+  S.deleteTx(ids[0]); // anak ikut terhapus
+  b = bal();
+  assert.equal(b.bal[w2], 0); assert.equal(b.gs[g1], 1500);
+  // pembulatan tidak menambah kalau sudah genap
+  S.addTx({ type: 'out', amount: 10000, wallet: w1, cat: 'Lainnya', date: '2026-12-08' });
+  assert.equal(bal().gs[g1], 1500);
+});
+
+t('tagihan berulang: bayar, lewati, otomatis dan catch-up', () => {
+  fresh();
+  const w = S.saveWallet({ name: 'BCA', type: 'Bank', start: 1000000 });
+  const r1 = S.saveRec({ name: 'Wifi', type: 'out', amount: 330000, wallet: w, cat: 'Tagihan', freq: 'monthly', next: '2026-12-05', auto: false });
+  S.payRec(r1, '2026-12-05');
+  assert.equal(bal().bal[w], 670000);
+  assert.equal(st().recurring.find(r => r.id === r1).next, '2027-01-05');
+  S.skipRec(r1);
+  assert.equal(st().recurring.find(r => r.id === r1).next, '2027-02-05');
+  assert.equal(bal().bal[w], 670000);
+  const r2 = S.saveRec({ name: 'Netflix', type: 'out', amount: 54000, wallet: w, cat: 'Hiburan', freq: 'monthly', next: '2026-10-31', auto: false });
+  S.commit(s => { s.recurring.find(r => r.id === r2).auto = true; });
+  assert.equal(S.runAuto('2026-12-13'), 2); // 31 Okt dan 30 Nov
+  assert.equal(st().recurring.find(r => r.id === r2).next, '2026-12-31');
+  assert.equal(S.runAuto('2026-12-13'), 0); // tidak menggandakan
+  assert.equal(bal().bal[w], 670000 - 108000);
+  const wk = { freq: 'weekly' }, yr = { freq: 'yearly', day: 29 };
+  assert.equal(S.advance(wk, '2026-12-28'), '2027-01-04');
+  assert.equal(S.advance(yr, '2024-02-29'), '2025-02-28');
+});
+
+t('utang, piutang dan split bill tidak dihitung sebagai pemasukan atau pengeluaran', () => {
+  fresh();
+  const w1 = S.saveWallet({ name: 'Tunai', type: 'Tunai', start: 0 }), w2 = S.saveWallet({ name: 'BCA', type: 'Bank', start: 500000 });
+  const d1 = S.addDebt({ kind: 'piutang', person: 'Rina', amount: 150000, date: '2026-12-01', due: '2026-12-20', note: '' }, w2);
+  assert.equal(bal().bal[w2], 350000);
+  S.payDebt(d1, { amount: 50000, wallet: w2, date: '2026-12-05' });
+  assert.equal(bal().bal[w2], 400000);
+  let info = C.debtInfo(st(), st().debts.find(d => d.id === d1));
+  assert.deepEqual([info.paid, info.left, info.done], [50000, 100000, false]);
+  const d2 = S.addDebt({ kind: 'utang', person: 'Ayah', amount: 1000000, date: '2026-12-02', due: '', note: '' }, w1);
+  assert.equal(bal().bal[w1], 1000000);
+  S.payDebt(d2, { amount: 300000, wallet: w1 });
+  assert.equal(bal().bal[w1], 700000);
+  const nw = C.netWorth(st());
+  assert.equal(nw.piutang, 100000); assert.equal(nw.utang, 700000);
+  assert.equal(nw.total, 400000 + 700000 + 100000 - 700000);
+  S.payDebt(d1, { amount: 100000, wallet: '' }); // dicatat tanpa dompet
+  assert.equal(C.debtInfo(st(), st().debts.find(d => d.id === d1)).done, true);
+  assert.equal(bal().bal[w2], 400000);
+  S.addSplit({ wallet: w2, date: '2026-12-10', cat: 'Makan & minum', note: 'Makan bareng', myShare: 47000, people: [{ name: 'A', amount: 47000 }, { name: 'B', amount: 47000 }, { name: 'C', amount: 47000 }] });
+  assert.equal(bal().bal[w2], 400000 - 188000);
+  const m = C.monthStats(st(), '2026-12');
+  assert.equal(m.out, 47000); assert.equal(m.in, 0);
+  assert.equal(C.netWorth(st()).piutang, 141000);
+  S.deleteDebt(d2);
+  assert.equal(bal().bal[w1], 0);
+});
+
+t('hapus target mengembalikan dana ke dompet', () => {
+  fresh();
+  const w = S.saveWallet({ name: 'BCA', type: 'Bank', start: 1000000 });
+  const g = S.saveGoal({ name: 'Liburan', target: 500000, start: 0, deadline: '' });
+  S.setRules({ roundTo: 5000, roundGoal: g });
+  S.addTx({ type: 'save', dir: 1, amount: 200000, wallet: w, goal: g, date: '2026-12-01' });
+  S.addTx({ type: 'out', amount: 1200, wallet: w, cat: 'Lainnya', date: '2026-12-02' });
+  assert.equal(bal().bal[w], 1000000 - 200000 - 1200 - 3800);
+  S.deleteGoal(g);
+  assert.equal(bal().bal[w], 1000000 - 1200);
+  assert.equal(st().rules.roundGoal, '');
+});
+
+t('anggaran, rencana tabungan dan usulan batas', () => {
+  fresh();
+  const w = S.saveWallet({ name: 'Tunai', type: 'Tunai', start: 0 });
+  S.addTx({ type: 'out', amount: 60000, wallet: w, cat: 'Makan & minum', date: '2026-12-02' }, { round: false });
+  S.addTx({ type: 'out', amount: 30000, wallet: w, cat: 'Makan & minum', date: '2026-12-04' }, { round: false });
+  S.addTx({ type: 'out', amount: 20000, wallet: w, cat: 'Hiburan', date: '2026-12-05' }, { round: false });
+  S.setBudgets({ 'Makan & minum': 100000, 'Hiburan': 0, 'Belanja': 50000 });
+  const b = C.budgetStatus(st(), '2026-12', undefined, '2026-12-13');
+  assert.equal(b.rows.length, 2);
+  const mk = b.rows.find(r => r.cat === 'Makan & minum');
+  assert.deepEqual([mk.spent, mk.left], [90000, 10000]);
+  assert.equal(b.dleft, 19); assert.equal(b.unbudgeted, 20000); assert.equal(b.totalLimit, 150000);
+  assert.equal(Math.round(mk.perDay), Math.round(10000 / 19));
+  S.addTx({ type: 'out', amount: 100000, wallet: w, cat: 'Belanja', date: '2026-11-10' }, { round: false });
+  assert.equal(C.avgByCat(st(), '2026-12', 3).Belanja, 100000);
+  const gp = C.goalPlan({ target: 1200000, deadline: '2027-12-13' }, 0, '2026-12-13');
+  assert.deepEqual([gp.months, gp.perMonth], [12, 100000]);
+  assert.equal(C.goalPlan({ target: 100, deadline: '' }, 100, '2026-12-13').done, true);
+  assert.equal(C.goalPlan({ target: 100, deadline: '2026-01-01' }, 10, '2026-12-13').overdue, true);
+});
+
+t('cadangan: ekspor, validasi, pulihkan', () => {
+  fresh();
+  const w = S.saveWallet({ name: 'BCA', type: 'Bank', start: 10 });
+  S.addTx({ type: 'out', amount: 5, wallet: w, cat: 'Lainnya', date: '2026-12-01' });
+  const before = JSON.stringify(st().tx), json = S.exportJSON();
+  const { data, summary } = S.parseBackup(json);
+  assert.equal(summary.tx, 1);
+  S.resetAll(); assert.equal(st().tx.length, 0);
+  S.restore(data); assert.equal(JSON.stringify(st().tx), before);
+  assert.throws(() => S.parseBackup('bukan json'), /JSON/);
+  assert.throws(() => S.parseBackup('{"wallets":[],"tx":[{"date":"x","type":"out","amount":1}]}'), /transaksi/);
+  assert.throws(() => S.parseBackup('{"a":1}'), /cadangan/);
+  // data tersimpan lalu dimuat ulang tetap sama
+  S.load(); assert.equal(JSON.stringify(st().tx), before);
+});
+
+t('kategori kustom', () => {
+  fresh();
+  assert.equal(S.addCat('out', '  Hobi '), 'Hobi');
+  assert.equal(S.addCat('out', 'hobi'), 'Hobi');
+  assert.equal(S.addCat('out', 'makan & minum'), 'Makan & minum');
+  assert.deepEqual(S.catList(st(), 'out').slice(-2), ['Hobi', 'Lainnya']);
+  assert.equal(S.removeCat('out', 'Hobi'), true);
+  assert.equal(S.removeCat('out', 'Belanja'), false);
+});
+
+t('data contoh konsisten dan catatan laporan tidak kosong', () => {
+  const d = D.makeDemo(new Date(2026, 11, 13));
+  const nw = C.netWorth(d);
+  for (const v of Object.values(nw)) assert.ok(Number.isFinite(v));
+  const b = C.balances(d);
+  for (const v of Object.values(b.bal)) assert.ok(Number.isFinite(v));
+  const ins = C.insights(d, '2026-12', undefined, '2026-12-13');
+  assert.ok(ins.length >= 4);
+  assert.ok(ins.every(x => !/undefined|NaN/.test(x)));
+  assert.equal(C.dueList(d, '2026-12-13', 7).length, 2);
+  assert.equal(C.debtDueList(d, '2026-12-13', 7).length, 1);
+  assert.equal(C.yearSummary(d, 2026).length, 12);
+  assert.equal(C.dailySeries(d, '2026-12').length, 31);
+});
+
+t('tampilan LCD', () => {
+  assert.ok(L.lcdSVG(12345678).includes('12.345.678 rupiah'));
+  assert.ok(L.lcdSVG(-250000).includes('minus 250.000'));
+  assert.equal(L.lcdSVG(123456789012), '');
+  assert.equal(L.lcdFits(123456789012), false);
+  U.setHide(true); assert.ok(L.lcdSVG(5).includes('Saldo disembunyikan')); U.setHide(false);
+});
+
+t('ubah transaksi memperbarui setoran otomatis yang menempel', () => {
+  fresh();
+  const w = S.saveWallet({ name: 'BCA', type: 'Bank', start: 0 });
+  const g = S.saveGoal({ name: 'Darurat', target: 5000000, start: 0, deadline: '' });
+  S.setRules({ incomePct: 10, incomeGoal: g });
+  const ids = S.addTx({ type: 'in', amount: 1000000, wallet: w, cat: 'Gaji', date: '2026-12-01', note: 'Gaji' });
+  assert.equal(ids.length, 2);
+  S.replaceTx(ids[0], { type: 'in', amount: 2000000, wallet: w, cat: 'Gaji', date: '2026-12-02', note: 'Gaji' });
+  const kids = st().tx.filter(x => x.parent === ids[0]);
+  assert.equal(kids.length, 1);
+  assert.equal(kids[0].amount, 200000);
+  assert.equal(kids[0].date, '2026-12-02');
+  assert.equal(bal().bal[w], 1800000);
+  assert.equal(bal().gs[g], 200000);
+  S.replaceTx(ids[0], { type: 'out', amount: 50000, wallet: w, cat: 'Lainnya', date: '2026-12-02', note: 'x' });
+  assert.equal(st().tx.filter(x => x.parent === ids[0]).length, 0);
+  assert.equal(st().tx.find(x => x.id === ids[0]).type, 'out');
+  // transaksi lama tanpa setoran tidak tiba-tiba membuat setoran saat diedit
+  S.setRules({ incomePct: 0 });
+  const [id2] = S.addTx({ type: 'in', amount: 100000, wallet: w, cat: 'Gaji', date: '2026-12-03', note: '' });
+  S.setRules({ incomePct: 10, incomeGoal: g });
+  S.replaceTx(id2, { type: 'in', amount: 300000, wallet: w, cat: 'Gaji', date: '2026-12-03', note: '' });
+  assert.equal(st().tx.filter(x => x.parent === id2).length, 0);
+});
+
+t('ekspor CSV: titik koma, kutipan, urutan tanggal', () => {
+  fresh();
+  const w = S.saveWallet({ name: 'Tunai', type: 'Tunai', start: 0 });
+  S.addTx({ type: 'out', amount: 25000, wallet: w, cat: 'Makan & minum', date: '2026-12-02', note: 'Nasi; "pedas"' });
+  S.addTx({ type: 'in', amount: 3000000, wallet: w, cat: 'Gaji', date: '2026-11-30', note: '' });
+  const csv = IO.toCSV(st());
+  assert.ok(csv.startsWith('\ufeffTanggal;Jenis;Nominal;Dompet;Kategori;Catatan;Tujuan\r\n'));
+  const lines = csv.trim().split('\r\n');
+  assert.equal(lines.length, 3);
+  assert.equal(lines[1].split(';')[0], '2026-11-30');
+  assert.ok(lines[2].includes('"Nasi; ""pedas"""'));
+  assert.equal(IO.toCSV(st(), '2026-12').trim().split('\r\n').length, 2);
+});
+
+t('titik ribuan LCD menempel di angka sebelah kirinya', () => {
+  const svg = L.lcdSVG(50000, 5, 'x');
+  assert.equal((svg.match(/<rect /g) || []).length, 1);
+  assert.ok(svg.includes('<rect x="58" y="35"')); // titik setelah dua digit pertama: "50" lalu ".000"
+  assert.equal((L.lcdSVG(12345678).match(/<rect /g) || []).length, 2);
+});
+
+console.log(`\n${ok} kelompok uji lulus` + (process.exitCode ? ', ada yang gagal' : ''));

@@ -1,0 +1,24 @@
+const { chromium } = require('playwright');
+const path = require('path');
+const os = require('os');
+const { serve } = require('./serve.cjs');
+(async () => {
+  const root = path.resolve(__dirname, '..');
+  const s = await serve(root, '/buku-kas/');
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.type() + ': ' + m.text()); });
+  page.on('pageerror', e => errs.push('pageerror: ' + e.message));
+  page.on('requestfailed', r => errs.push('requestfailed: ' + r.url() + ' ' + (r.failure() && r.failure().errorText)));
+  await page.goto(`http://127.0.0.1:${s.port}/buku-kas/`);
+  await page.waitForSelector('#view .win');
+  await page.waitForTimeout(800);
+  console.log('title:', await page.title());
+  console.log('first window:', await page.locator('#view .win .t').first().innerText());
+  console.log('status:', await page.locator('#statTxt').innerText());
+  await page.screenshot({ path: process.argv[2] || path.join(os.tmpdir(), 'bukukas-smoke.png') });
+  console.log('errors:', errs.length ? '\n' + errs.join('\n') : 'none');
+  await b.close(); await s.close();
+})().catch(e => { console.error('GAGAL', e); process.exit(1); });
