@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Buku Kas</title>
+<meta name="description" content="Pencatat keuangan pribadi yang jalan tanpa internet. Catat cepat, anggaran, tabungan, tagihan, utang piutang, dan laporan. Data tersimpan di perangkatmu.">
+<meta name="theme-color" content="#008080">
+<meta name="color-scheme" content="light dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Buku Kas">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/unifont.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="css/retro.css">
+<link rel="stylesheet" href="css/app.css">
+<script>
+/* Terapkan tema pilihan sebelum halaman digambar supaya tidak berkedip. */
+(function () { try { var t = localStorage.getItem('bukukas.theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } catch (e) {} })();
+</script>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top">
+    <h1 class="logo">BUKU KAS</h1>
+    <div class="top-r">
+      <span class="stat" id="stat" role="status"><i class="led" id="led"></i><span id="statTxt">...</span></span>
+      <button class="tbtn" id="hideBtn" data-act="toggle-hide" aria-label="Sembunyikan atau tampilkan saldo" aria-pressed="false"></button>
+    </div>
+  </header>
+  <div class="bars" id="bars"></div>
+  <main id="view" aria-live="polite"></main>
+</div>
+
+<button class="btn def fab" id="fab" data-act="tx-new">+ Catat</button>
+
+<nav class="taskbar raised" aria-label="Menu utama">
+  <div class="tin">
+    <button class="btn start" id="startBtn" data-act="menu-toggle" aria-haspopup="true" aria-expanded="false" aria-label="Menu Mulai"><i class="coin"></i><span>Mulai</span></button>
+    <button class="btn tab" data-act="tab" data-v="home" aria-current="page"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8 8 2l6 6M4 7v7h3v-4h2v4h3V7"/></svg><span>Beranda</span></button>
+    <button class="btn tab" data-act="tab" data-v="hist"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3h9M5 8h9M5 13h9M2 3h1M2 8h1M2 13h1"/></svg><span>Riwayat</span></button>
+    <button class="btn tab" data-act="tab" data-v="plan"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg><span>Rencana</span></button>
+    <button class="btn tab" data-act="tab" data-v="report"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 14V8M8 14V2M13 14V10"/></svg><span>Laporan</span></button>
+  </div>
+</nav>
+
+<button class="menu-ov" id="menuOv" data-act="menu-close" aria-label="Tutup menu" tabindex="-1" hidden></button>
+<div class="menu raised" id="menu" role="menu" hidden>
+  <div class="ban" aria-hidden="true"><span>BUKU KAS</span></div>
+  <div class="items">
+    <button class="it" role="menuitem" data-act="go" data-v="debts"><b class="gl">$</b>Utang &amp; piutang</button>
+    <button class="it" role="menuitem" data-act="go" data-v="assets"><b class="gl">=</b>Aset &amp; kekayaan</button>
+    <button class="it" role="menuitem" data-act="go" data-v="split"><b class="gl">/</b>Split bill</button>
+    <hr>
+    <button class="it" role="menuitem" data-act="go" data-v="settings"><b class="gl">*</b>Pengaturan &amp; data</button>
+    <button class="it" role="menuitem" id="installIt" data-act="install" hidden><b class="gl">+</b>Pasang aplikasi</button>
+  </div>
+</div>
+
+<div class="scrim" id="scrim" data-act="sheet-close" hidden></div>
+<div class="sheet win raised" id="sheet" role="dialog" aria-modal="true" aria-label="Formulir" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<noscript><p style="padding:16px;background:#fff;color:#000">Buku Kas membutuhkan JavaScript untuk berjalan.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

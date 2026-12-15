@@ -1,0 +1,137 @@
+/* Buku Kas, tema retro desktop 90-an.
+   Terang = "Klasik" (teal dan abu-abu). Gelap = "Arcade" (ungu malam dan neon).
+   Huruf piksel: GNU Unifont (lihat fonts/LICENSE.txt). Teks biasa: DejaVu Sans Condensed. */
+@font-face{font-family:"Unifont";src:url("../fonts/unifont.woff") format("woff");font-weight:400;font-style:normal;font-display:block}
+@font-face{font-family:"DejaVu Cond";src:url("../fonts/dejavu-cond.woff") format("woff");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"DejaVu Cond";src:url("../fonts/dejavu-cond-bold.woff") format("woff");font-weight:700;font-style:normal;font-display:swap}
+
+:root{
+  --desk:#008080; --face:#C0C0C0; --hi:#FFFFFF; --hi2:#DFDFDF; --sh:#808080; --dk:#0A0A0A;
+  --paper:#FFFFFF; --stripe:#E3EFE3; --ink:#000000; --dim:#3F3F3F;
+  --tb1:#000080; --tb2:#1084D0; --tbink:#FFFFFF; --sel:#000080; --selink:#FFFFFF;
+  --in:#005A00; --out:#9C0000; --save:#0000A8; --warn:#7A4E00;
+  --c-in:#12A150; --c-out:#9C1C1C;
+  --warn-bg:#FFF1B8; --bad-bg:#FFD3D3; --ok-bg:#D3F2D3;
+  --tip:#FFFFE1; --tipink:#000000;
+  --lcd-bg:#A9B78A; --lcd-on:#1B2616; --lcd-off:rgba(27,38,22,.11);
+  --scrim:rgba(0,0,0,.55);
+  --px:"Unifont",ui-monospace,Menlo,Consolas,monospace;
+  --tx:"DejaVu Cond","DejaVu Sans",Tahoma,Verdana,system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --desk:#150B33; --face:#2D2552; --hi:#8070BE; --hi2:#4D4283; --sh:#1B1438; --dk:#07041A;
+  --paper:#110A29; --stripe:#1A1238; --ink:#F4EEFF; --dim:#B9ADDD;
+  --tb1:#5B1A8E; --tb2:#C81E5A; --tbink:#FFFFFF; --sel:#C81E5A; --selink:#FFFFFF;
+  --in:#6BFFB0; --out:#FF8FA3; --save:#8FC2FF; --warn:#FFD36B;
+  --c-in:#0FA05C; --c-out:#FF5C82;
+  --warn-bg:#4A3A12; --bad-bg:#4B1426; --ok-bg:#12402B;
+  --tip:#FFF3B0; --tipink:#000000;
+  --lcd-bg:#0A1A12; --lcd-on:#6BFFB0; --lcd-off:rgba(107,255,176,.10);
+  --scrim:rgba(0,0,0,.6); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --desk:#150B33; --face:#2D2552; --hi:#8070BE; --hi2:#4D4283; --sh:#1B1438; --dk:#07041A;
+  --paper:#110A29; --stripe:#1A1238; --ink:#F4EEFF; --dim:#B9ADDD;
+  --tb1:#5B1A8E; --tb2:#C81E5A; --tbink:#FFFFFF; --sel:#C81E5A; --selink:#FFFFFF;
+  --in:#6BFFB0; --out:#FF8FA3; --save:#8FC2FF; --warn:#FFD36B;
+  --c-in:#0FA05C; --c-out:#FF5C82;
+  --warn-bg:#4A3A12; --bad-bg:#4B1426; --ok-bg:#12402B;
+  --tip:#FFF3B0; --tipink:#000000;
+  --lcd-bg:#0A1A12; --lcd-on:#6BFFB0; --lcd-off:rgba(107,255,176,.10);
+  --scrim:rgba(0,0,0,.6); color-scheme:dark}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;background:var(--desk);-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;background:var(--desk);color:var(--ink);font:14px/1.45 var(--tx)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+:focus-visible{outline:2px dotted var(--ink);outline-offset:2px}
+.px,.num,.tb,.btn,.lab,.tbtn,.seg button{font-family:var(--px);font-weight:400;font-synthesis:none;font-size:16px;line-height:20px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.in-c{color:var(--in)}.out-c{color:var(--out)}.save-c{color:var(--save)}.dim{color:var(--dim)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* bevel: timbul dan tenggelam */
+.raised{background:var(--face);border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px 0 var(--sh),inset 1px 1px 0 var(--hi2)}
+.sunk{background:var(--paper);border:2px solid;border-color:var(--sh) var(--hi) var(--hi) var(--sh);box-shadow:inset 1px 1px 0 var(--dk),inset -1px -1px 0 var(--hi2)}
+
+/* jendela dan title bar */
+.win{padding:2px;margin:0 0 12px;min-width:0}
+.tb{display:flex;align-items:center;gap:6px;min-height:28px;padding:2px 3px 2px 6px;background:linear-gradient(90deg,var(--tb1),var(--tb2));color:var(--tbink)}
+.tb .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wb{padding:10px;min-width:0}
+.tbtn{position:relative;min-height:24px;padding:0 8px;color:var(--ink);background:var(--face);border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px 0 var(--sh),inset 1px 1px 0 var(--hi2);border-radius:0;white-space:nowrap}
+.tbtn::after{content:"";position:absolute;inset:-9px -4px}
+.tbtn:active{border-color:var(--dk) var(--hi) var(--hi) var(--dk);box-shadow:inset 1px 1px 0 var(--sh)}
+
+/* tombol */
+.btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;text-align:center;color:var(--ink);background:var(--face);border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px 0 var(--sh),inset 1px 1px 0 var(--hi2);border-radius:0}
+.btn:active,.btn.on{border-color:var(--dk) var(--hi) var(--hi) var(--dk);box-shadow:inset 1px 1px 0 var(--sh),inset -1px -1px 0 var(--hi2);transform:translate(1px,1px)}
+.btn.on{background-image:conic-gradient(var(--hi2) 25%,transparent 0 50%,var(--hi2) 0 75%,transparent 0);background-size:2px 2px}
+.btn.def{outline:1px solid var(--dk);outline-offset:0}
+.btn.sm{min-height:36px;padding:0 10px}
+.btn.wide{width:100%}
+.btn:disabled{color:var(--sh);text-shadow:1px 1px 0 var(--hi2);cursor:default;transform:none}
+.btn.danger{color:var(--out)}
+.btn.danger.armed{background:var(--out);color:#FFFFFF;background-image:none}
+.btn:focus-visible,.tbtn:focus-visible{outline:1px dotted var(--ink);outline-offset:-6px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin:0 0 12px}
+.seg button{min-height:42px;padding:0 4px;color:var(--ink);background:var(--face);border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:inset -1px -1px 0 var(--sh),inset 1px 1px 0 var(--hi2);border-radius:0;white-space:nowrap}
+.seg button[aria-pressed="true"]{border-color:var(--dk) var(--hi) var(--hi) var(--dk);box-shadow:inset 1px 1px 0 var(--sh);background-image:conic-gradient(var(--hi2) 25%,transparent 0 50%,var(--hi2) 0 75%,transparent 0);background-size:2px 2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.actions{display:flex;gap:10px;margin-top:10px}
+.actions .btn{flex:1}
+
+/* kolom isian */
+.field{display:block;margin:0 0 12px;min-width:0}
+.field>span,.lab{display:block;margin-bottom:4px}
+input,select,textarea{display:block;width:100%;min-width:0;min-height:42px;padding:6px 8px;font-size:16px;line-height:1.3;color:var(--ink);background:var(--paper);border:2px solid;border-color:var(--sh) var(--hi) var(--hi) var(--sh);box-shadow:inset 1px 1px 0 var(--dk),inset -1px -1px 0 var(--hi2);border-radius:0;appearance:none}
+select{padding-right:30px;background-image:linear-gradient(45deg,transparent 50%,var(--ink) 50%),linear-gradient(135deg,var(--ink) 50%,transparent 50%);background-position:calc(100% - 15px) 55%,calc(100% - 10px) 55%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+input[type="date"]{min-height:42px}
+input[type="checkbox"]{display:inline-grid;place-content:center;width:22px;height:22px;min-height:22px;padding:0;flex:none}
+input[type="checkbox"]:checked::after{content:"";width:11px;height:6px;border-left:3px solid var(--ink);border-bottom:3px solid var(--ink);transform:rotate(-45deg) translate(1px,-1px)}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;margin:0 0 8px}
+.check span{flex:1}
+.amt{display:flex;align-items:center;gap:8px;padding:0 10px}
+.amt i{font:16px/20px var(--px);font-style:normal;color:var(--dim)}
+.amt input{flex:1;border:0;box-shadow:none;background:transparent;font:32px/40px var(--px);min-height:52px;padding:4px 0;outline:none}
+.amt.sm input{font:20px/28px var(--px);min-height:42px}
+.amt:focus-within{outline:2px dotted var(--ink);outline-offset:2px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 12px}
+.hint{font-size:12.5px;color:var(--dim)}
+.err{margin:0 0 10px;padding:6px 8px;background:var(--bad-bg);color:var(--ink);border:1px solid var(--out);font-size:13px}
+.note{margin:0 0 12px;padding:6px 10px;background:var(--tip);color:var(--tipink);border:1px solid #000;box-shadow:2px 2px 0 rgba(0,0,0,.4);font-size:13px}
+.note b{font-weight:700}
+
+/* daftar bergaris hijau seperti kertas printer lama */
+.lv{overflow:hidden}
+.lv>*+*{border-top:1px dotted var(--sh)}
+button.row:nth-of-type(even){background:var(--stripe)}
+.row{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:8px 10px;color:inherit;text-align:left;background:transparent;border:0;border-radius:0}
+.row .m{flex:1;min-width:0;display:flex;flex-direction:column}
+.row .m b{font:400 16px/20px var(--px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .m small{font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .num{flex:none}
+.row:active{background:var(--sel)}
+.row:active .m b,.row:active .m small,.row:active .num{color:var(--selink)!important}
+.row.add{justify-content:center;font:16px/20px var(--px);color:var(--ink)}
+.gl{flex:none;display:grid;place-items:center;width:32px;height:32px;font:16px/1 var(--px);color:var(--ink);background:var(--face);border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi)}
+.gl.in{color:var(--in)}.gl.out{color:var(--out)}.gl.save{color:var(--save)}
+.dh{display:flex;justify-content:space-between;gap:10px;padding:4px 10px;background:var(--face);color:var(--ink);font:16px/20px var(--px)}
+.empty{padding:18px 12px;text-align:center;color:var(--dim)}
+.kv{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 0;border-bottom:1px dotted var(--sh)}
+.kv:last-child{border-bottom:0}
+
+/* progress bar berpetak */
+.prog{height:22px;padding:2px;margin:6px 0}
+.prog>i{display:block;height:100%;min-width:0;background:repeating-linear-gradient(90deg,var(--pc,var(--sel)) 0 10px,transparent 10px 12px)}
+.prog.ok{--pc:#00861F}.prog.warn{--pc:#C07A00}.prog.over{--pc:#C00000}
+.prog.thin{height:14px;padding:1px}
+
+/* layar LCD kalkulator */
+.lcd{padding:8px 8px 6px;background:var(--lcd-bg);color:var(--lcd-on)}
+.lcd .cap{display:flex;justify-content:space-between;gap:8px;font:16px/20px var(--px);opacity:.85}
+.lcd svg{display:block;width:100%;height:auto;margin-top:2px}
