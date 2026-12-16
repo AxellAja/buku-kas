@@ -1,0 +1,12 @@
+{
+  "appId": "com.axellaja.bukukas",
+  "appName": "Buku Kas",
+  "webDir": "www",
+  "backgroundColor": "#008080",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

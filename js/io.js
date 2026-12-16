@@ -1,4 +1,5 @@
 // Berkas keluar: CSV dan cadangan JSON. Semua dibuat di perangkat, tidak ada yang dikirim ke server.
+import { NATIVE } from './env.js';
 const q = v => { const t = String(v == null ? '' : v); return /[";\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
 const TYPE = { in: 'Masuk', out: 'Keluar', transfer: 'Pindah dompet', save: 'Tabungan', debt: 'Utang piutang' };
 
@@ -19,9 +20,30 @@ export function toCSV(s, ym) {
   return '﻿' + rows.map(r => r.map(q).join(';')).join('\r\n') + '\r\n';
 }
 
+// Di aplikasi Android, WebView tidak bisa mengunduh berkas dan tidak punya Web Share.
+// Berkas ditulis ke folder cache aplikasi lalu dibagikan lewat lembar bagikan Android (Drive, WhatsApp, Email, dll).
+async function saveNative(name, text) {
+  const C = window.Capacitor;
+  const plug = n => (C.Plugins && C.Plugins[n]) || (typeof C.registerPlugin === 'function' ? C.registerPlugin(n) : null);
+  const fs = plug('Filesystem'), sh = plug('Share');
+  if (!fs || !sh) throw new Error('Fitur simpan berkas tidak tersedia di aplikasi ini.');
+  const w = await fs.writeFile({ path: name, data: text, directory: 'CACHE', encoding: 'utf8' });
+  try {
+    await sh.share({ title: name, dialogTitle: 'Simpan atau bagikan', files: [w.uri] });
+    return 'shared';
+  } catch (e) {
+    if (/cancel|dismiss/i.test(String((e && (e.message || e.errorMessage)) || e))) return 'cancelled';
+    throw e;
+  }
+}
+
 // Menyimpan berkas. Di ponsel memakai lembar bagikan bila ada (bisa "Simpan ke Berkas"), selain itu diunduh.
 // Harus dipanggil langsung dari ketukan pengguna supaya browser mengizinkannya.
 export async function saveFile(name, text, mime) {
+  if (NATIVE) {
+    try { return await saveNative(name, text); }
+    catch (e) { throw new Error('Berkas belum bisa disimpan. Coba lagi.'); }
+  }
   const blob = new Blob([text], { type: mime + ';charset=utf-8' });
   let file = null;
   try { file = new File([blob], name, { type: mime }); } catch (e) { /* browser lama */ }

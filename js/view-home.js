@@ -7,6 +7,7 @@ import { lcdSVG } from './lcd.js';
 import { makeDemo } from './demo.js';
 import { U, win, tbtn, txRow, tag, walletOptions, defaultWallet, toast, rerender } from './ui.js';
 import { remRow } from './view-plan.js';
+import { ENV } from './env.js';
 
 const TIPS = [
   'Catat sebelum lupa. Ketik "kopi 18rb" di kolom Catat cepat, nominal dan kategorinya dibaca otomatis.',
@@ -118,7 +119,8 @@ export function renderHome(s) {
   const last = win('Terbaru', recent.length ? `<div class="lv sunk">${recent.map(t => txRow(t, s, true)).join('')}</div>` : '<div class="empty">Belum ada transaksi.<br>Ketik di kolom Catat cepat atau tekan tombol Catat.</div>',
     { tools: recent.length ? tbtn('Semua', 'tab', 'data-v="hist"') : '' });
   const doy = Math.floor((new Date() - new Date(new Date().getFullYear(), 0, 0)) / 864e5);
-  return sumWin + quick + reminders(s, td) + wallets + last + win('Tip hari ini', `<p style="font-size:13px">${esc(TIPS[doy % TIPS.length])}</p>`);
+  const tips = ENV.native ? TIPS.slice(0, -1) : TIPS; // tip terakhir ajakan pasang ke layar utama, tidak relevan di aplikasi Android
+  return sumWin + quick + reminders(s, td) + wallets + last + win('Tip hari ini', `<p style="font-size:13px">${esc(tips[doy % tips.length])}</p>`);
 }
 
 export const acts = {

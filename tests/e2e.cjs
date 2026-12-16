@@ -32,7 +32,7 @@ const eq = (a, b, m) => ok(a === b, m + (a === b ? '' : `  (dapat: ${JSON.string
     const keys = await caches.keys(), c = await caches.open(keys[0]);
     return { keys, n: (await c.keys()).length };
   });
-  eq(info.keys.join(), 'bukukas-1.0.0', 'cache versi tunggal terbentuk');
+  eq(info.keys.join(), 'bukukas-' + /APP_VERSION = '([^']+)'/.exec(fs.readFileSync(path.join(root, 'js/env.js'), 'utf8'))[1], 'cache versi tunggal terbentuk');
   eq(info.n, shell.length, 'semua ' + shell.length + ' berkas aplikasi tersimpan di cache');
 
   // dompet pertama

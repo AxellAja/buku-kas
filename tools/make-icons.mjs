@@ -1,6 +1,7 @@
 // Membuat ikon aplikasi (SVG dan PNG) dari satu gambar dasar bergaya jendela retro dengan layar LCD.
 // Jalankan sekali: node tools/make-icons.mjs  (butuh Playwright untuk PNG). Hasilnya sudah disertakan di icons/.
-import { writeFileSync, readFileSync } from 'node:fs';
+// Dengan --android yang dibuat ikon peluncur untuk aplikasi Android, hasilnya masuk ke native/icons/.
+import { writeFileSync, readFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -32,6 +33,30 @@ function art(scale) {
   </g>`;
 }
 const svg = (scale, bg = true) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">${bg ? '<rect width="512" height="512" fill="#008080"/>' : ''}${art(scale)}</svg>`;
+
+// Ikon peluncur Android: lapisan depan adaptif (isi di dalam zona aman 66dp dari kanvas 108dp), ikon bulat, dan ikon klasik.
+async function makeAndroid() {
+  const out = join(root, '..', 'native', 'icons');
+  const { chromium } = createRequire(import.meta.url)('playwright');
+  const b = await chromium.launch(); const ctx = await b.newContext({ deviceScaleFactor: 1 });
+  const p = await ctx.newPage();
+  const open = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">';
+  const full = svg(1.0);
+  const round = `${open}<defs><clipPath id="rc"><circle cx="256" cy="256" r="256"/></clipPath></defs><g clip-path="url(#rc)"><rect width="512" height="512" fill="#008080"/>${art(0.72)}</g></svg>`;
+  const fore = `${open}${art(0.58)}</svg>`;
+  for (const [d, k] of Object.entries({ mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 })) {
+    const dir = join(out, 'mipmap-' + d); mkdirSync(dir, { recursive: true });
+    for (const [name, markup, size] of [['ic_launcher.png', full, 48 * k], ['ic_launcher_round.png', round, 48 * k], ['ic_launcher_foreground.png', fore, 108 * k]]) {
+      const m = markup.replace('width="512" height="512"', `width="${size}" height="${size}" style="display:block"`);
+      await p.setViewportSize({ width: size, height: size });
+      await p.setContent(`<body style="margin:0;background:transparent">${m}</body>`);
+      await p.screenshot({ path: join(dir, name), clip: { x: 0, y: 0, width: size, height: size }, omitBackground: true });
+    }
+  }
+  await b.close();
+  console.log('ikon Android selesai');
+}
+if (process.argv.includes('--android')) { await makeAndroid(); process.exit(0); }
 
 writeFileSync(join(root, 'favicon.svg'), svg(1.0));
 writeFileSync(join(root, '_any.svg'), svg(1.0));

@@ -49,6 +49,29 @@ t('versi sw.js sama dengan APP_VERSION', () => {
 t('versi package.json sama dengan APP_VERSION', () => {
   const v = /APP_VERSION = '([^']+)'/.exec(rd('js/env.js'))[1];
   assert.equal(JSON.parse(rd('package.json')).version, v);
+  assert.equal(JSON.parse(rd('native/package.json')).version, v);
+});
+t('pembungkus Android: konfigurasi, kunci tanda tangan, dan alur kerja konsisten', () => {
+  const cfg = JSON.parse(rd('native/capacitor.config.json'));
+  assert.equal(cfg.webDir, 'www'); assert.match(cfg.appId, /^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$/);
+  assert.equal(cfg.server.androidScheme, 'https', 'jangan ubah skema: data tersimpan per asal (origin)');
+  const wf = rd('.github/workflows/android.yml');
+  for (const s of ['native/prepare.mjs', 'patch-android.mjs', 'assembleRelease', 'secrets.ANDROID_KEYSTORE_BASE64', 'secrets.ANDROID_KEYSTORE_PASSWORD', "tags: ['v*']"]) assert.ok(wf.includes(s), 'alur kerja tidak memuat ' + s);
+  assert.ok(!/--ks-pass pass:|--key-pass pass:/.test(wf), 'kata sandi kunci tidak boleh tertulis di alur kerja');
+  assert.ok(wf.includes('contents: write'), 'perlu izin menulis untuk membuat rilis');
+  const deps = JSON.parse(rd('native/package.json')).dependencies;
+  for (const d of ['@capacitor/core', '@capacitor/cli', '@capacitor/android', '@capacitor/filesystem', '@capacitor/share']) assert.ok(deps[d], d);
+});
+t('tidak ada kunci tanda tangan atau rahasia di dalam repo', () => {
+  const bad = [], walk = d => { for (const e of readdirSync(join(root, d), { withFileTypes: true })) {
+    if (['node_modules', '.git', 'www', 'android'].includes(e.name) && d.startsWith('native') || e.name === 'node_modules' || e.name === '.git') continue;
+    const rel = d ? d + '/' + e.name : e.name;
+    if (e.isDirectory()) walk(rel); else if (/\.(p12|jks|keystore|pfx|pem|key)$/i.test(e.name)) bad.push(rel);
+  } };
+  walk('');
+  assert.deepEqual(bad, [], 'berkas kunci tidak boleh ada di repo: ' + bad.join(', '));
+  const ig = rd('.gitignore');
+  for (const p of ['*.p12', '*.jks', '*.keystore']) assert.ok(ig.includes(p), '.gitignore belum memuat ' + p);
 });
 t('berkas Jekyll dimatikan untuk GitHub Pages', () => { assert.ok(existsSync(join(root, '.nojekyll'))); });
 

@@ -164,6 +164,7 @@ function tick() {
 
 // ---------- offline dan pemasangan ----------
 function initSW() {
+  if (ENV.native) return; // aplikasi Android membawa semua berkasnya sendiri
   ENV.standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; ENV.canInstall = !ENV.standalone; render(); });
   window.addEventListener('appinstalled', () => { deferred = null; ENV.canInstall = false; ENV.standalone = true; render(); toast('Aplikasi terpasang'); });

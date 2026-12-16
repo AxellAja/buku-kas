@@ -11,6 +11,12 @@ const hasPrev = () => { try { return !!localStorage.getItem(PREV); } catch (e) {
 let pending = null;
 
 function offlineBlock() {
+  if (ENV.native) {
+    return `<div class="kv"><span>Status</span><span class="tag ok">Siap offline</span></div>
+    <p class="hint" style="margin:6px 0">Ini aplikasi Android. Semua berkas ada di dalam aplikasi, jadi selalu bisa dipakai tanpa internet.</p>
+    <div class="kv"><span>Versi</span><span class="num">${esc(APP_VERSION)}</span></div>
+    <p class="hint" style="margin-top:8px">Untuk memperbarui, unduh APK terbaru dari halaman Releases repo Buku Kas di GitHub lalu pasang di atas aplikasi ini. Kalau Android menolak karena kunci tanda tangannya berbeda, simpan cadangan dulu, hapus aplikasi lama, pasang yang baru, lalu pulihkan cadangan. Jangan hapus aplikasi sebelum mencadangkan, karena catatan ikut terhapus.</p>`;
+  }
   const st = {
     ready: 'Siap dipakai tanpa internet. Semua berkas aplikasi sudah tersimpan di perangkat ini.',
     installing: 'Sedang menyiapkan mode offline. Biarkan halaman terbuka beberapa detik dengan internet menyala.',
@@ -32,10 +38,13 @@ function offlineBlock() {
 
 function dataBlock(s) {
   const lb = s.settings.lastBackup, demo = store.isDemo();
-  return `<p class="hint" style="margin-bottom:8px">Data tersimpan di browser perangkat ini dan tidak dikirim ke mana pun. Kalau ganti HP, membersihkan data browser, atau lama tidak membuka aplikasi di iPhone, data bisa hilang. Simpan cadangan secara berkala.</p>
+  const hint = ENV.native
+    ? 'Data tersimpan di dalam aplikasi ini dan tidak dikirim ke mana pun. Kalau aplikasi dihapus, datanya dibersihkan lewat pengaturan Android, atau kamu ganti HP, catatan ikut hilang. Simpan cadangan secara berkala.'
+    : 'Data tersimpan di browser perangkat ini dan tidak dikirim ke mana pun. Kalau ganti HP, membersihkan data browser, atau lama tidak membuka aplikasi di iPhone, data bisa hilang. Simpan cadangan secara berkala.';
+  return `<p class="hint" style="margin-bottom:8px">${hint}</p>
     <div class="kv"><span>Cadangan terakhir</span><span>${lb ? esc(dshort(lb)) + ' ' + lb.slice(0, 4) + ' (' + (daysBetween(lb, today()) === 0 ? 'hari ini' : daysBetween(lb, today()) + ' hari lalu') + ')' : 'Belum pernah'}</span></div>
     <div class="kv"><span>Isi data</span><span>${s.tx.length} transaksi, ${s.wallets.length} dompet</span></div>
-    <div class="kv"><span>Penyimpanan permanen</span><span>${ENV.persisted === true ? 'Aktif' : ENV.persisted === false ? 'Belum' : 'Tidak diketahui'}</span></div>
+    ${ENV.native ? '' : `<div class="kv"><span>Penyimpanan permanen</span><span>${ENV.persisted === true ? 'Aktif' : ENV.persisted === false ? 'Belum' : 'Tidak diketahui'}</span></div>`}
     ${store.isMemOnly() ? '<p class="err" style="margin-top:8px">Browser tidak mengizinkan penyimpanan. Data hanya bertahan selama halaman terbuka.</p>' : ''}
     <div class="actions" style="flex-wrap:wrap;margin-top:10px"><button type="button" class="btn def" data-act="backup-now"${demo ? ' disabled' : ''}>Simpan cadangan</button><button type="button" class="btn" data-act="restore-pick"${demo ? ' disabled' : ''}>Pulihkan</button></div>
     <div class="actions"><button type="button" class="btn" data-act="csv" data-v=""${s.tx.length ? '' : ' disabled'}>Ekspor CSV</button></div>
@@ -66,20 +75,24 @@ export function renderSettings(s) {
     win('Data dan cadangan', dataBlock(s)) +
     win('Kategori', catsBlock(s)) +
     win('Hapus semua data', `<p class="hint" style="margin-bottom:8px">Menghapus semua dompet, transaksi, target, dan tagihan di perangkat ini. Salinan terakhir disimpan sekali sebagai cadangan darurat.</p><div class="actions"><button type="button" class="btn danger" data-act="reset-all"${store.isDemo() ? ' disabled' : ''}>Hapus semua data</button></div>`) +
-    win('Tentang', `<p>Buku Kas ${esc(APP_VERSION)}. Aplikasi pencatat keuangan pribadi yang berjalan di browser, tanpa akun dan tanpa server.</p><p class="hint" style="margin-top:6px">Huruf piksel: GNU Unifont. Huruf teks: DejaVu Sans. Lihat <a href="fonts/LICENSE.txt" style="color:var(--sel)">lisensi huruf</a>.</p>`);
+    win('Tentang', `<p>Buku Kas ${esc(APP_VERSION)}. Aplikasi pencatat keuangan pribadi yang berjalan di ${ENV.native ? 'perangkatmu' : 'browser'}, tanpa akun dan tanpa server.</p><p class="hint" style="margin-top:6px">Huruf piksel: GNU Unifont. Huruf teks: DejaVu Sans. Lihat <a href="fonts/LICENSE.txt" style="color:var(--sel)">lisensi huruf</a>.</p>`);
 }
 
 async function backup() {
   if (store.isDemo()) { toast('Ini data contoh, tidak ada yang dicadangkan.'); return; }
   const name = 'buku-kas-' + today() + '.json';
-  const r = await saveFile(name, store.exportJSON(), 'application/json');
+  let r;
+  try { r = await saveFile(name, store.exportJSON(), 'application/json'); }
+  catch (e) { toast(e.message || 'Cadangan belum bisa disimpan.'); return; }
   if (r === 'cancelled') return;
   store.markBackup();
   toast(r === 'shared' ? 'Cadangan dibagikan' : 'Cadangan diunduh: ' + name);
 }
 async function csv(el) {
   const ym = el.dataset.v || '', s = store.state();
-  const r = await saveFile('buku-kas-' + (ym || 'semua') + '.csv', toCSV(s, ym), 'text/csv');
+  let r;
+  try { r = await saveFile('buku-kas-' + (ym || 'semua') + '.csv', toCSV(s, ym), 'text/csv'); }
+  catch (e) { toast(e.message || 'CSV belum bisa disimpan.'); return; }
   if (r !== 'cancelled') toast(r === 'shared' ? 'CSV dibagikan' : 'CSV diunduh');
 }
 async function pickRestore(el) {

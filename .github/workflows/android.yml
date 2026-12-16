@@ -1,0 +1,148 @@
+# Membangun APK Android dari berkas web yang sama dengan versi GitHub Pages, lalu menerbitkannya di halaman Releases.
+# Dijalankan saat ada tag versi (misalnya v1.0.1) atau manual lewat tab Actions > Run workflow.
+# Unduh dari HP: https://github.com/AxellAja/buku-kas/releases/latest
+#
+# Kunci tanda tangan TIDAK disimpan di repo. Dua pilihan:
+#  1. Kunci tetap: isi dua secret repo, ANDROID_KEYSTORE_BASE64 (berkas .p12 dalam base64) dan ANDROID_KEYSTORE_PASSWORD
+#     (kata sandi keystore dan kunci, alias kunci: bukukas). APK baru bisa dipasang di atas versi lama.
+#  2. Tanpa secret: dibuat kunci sementara untuk pembangunan ini. APK bisa dipasang, tetapi versi berikutnya
+#     memakai kunci lain, jadi Android menolak memasangnya di atas yang lama (cadangkan data, hapus, pasang ulang, pulihkan).
+name: Bangun APK Android
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    name: Bangun dan terbitkan APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Ambil kode
+        uses: actions/checkout@v4
+
+      - name: Periksa nomor versi
+        run: |
+          VERSION="$(jq -r .version package.json)"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME tidak sama dengan versi di package.json (v$VERSION). Samakan dulu."
+            exit 1
+          fi
+
+      - name: Siapkan Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Siapkan Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Siapkan Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+
+      - name: Jalankan tes logika
+        run: npm test
+
+      - name: Pasang Capacitor
+        working-directory: native
+        run: npm install --no-audit --no-fund
+
+      - name: Salin berkas web
+        run: node native/prepare.mjs
+
+      - name: Buat proyek Android
+        working-directory: native
+        run: |
+          npx cap telemetry off || true
+          npx cap add android
+          VERSION_CODE=${{ github.run_number }} node patch-android.mjs
+          npx cap sync android
+
+      - name: Bangun APK
+        working-directory: native/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Tanda tangani APK
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          [ -x "$BT/apksigner" ] || BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          IN="$(ls native/android/app/build/outputs/apk/release/*.apk | head -n 1)"
+          KS="$RUNNER_TEMP/bukukas.p12"
+          if [ -n "${KS_B64:-}" ] && [ -n "${KS_PASS:-}" ]; then
+            echo "Memakai kunci tetap dari secret."
+            printf '%s' "$KS_B64" | base64 -d > "$KS"
+            PASS="$KS_PASS"
+            echo "KUNCI=tetap" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Secret kunci tetap belum diisi. Dipakai kunci sementara, jadi APK ini tidak bisa dipasang di atas APK versi lain."
+            PASS="$(openssl rand -hex 16)"
+            echo "::add-mask::$PASS"
+            keytool -genkeypair -keystore "$KS" -storetype PKCS12 -alias bukukas -keyalg RSA -keysize 2048 \
+              -validity 10000 -storepass "$PASS" -keypass "$PASS" -dname "CN=Buku Kas, O=Pribadi, C=ID"
+            echo "KUNCI=sementara" >> "$GITHUB_ENV"
+          fi
+          export PASS
+          mkdir -p dist
+          "$BT/zipalign" -p -f 4 "$IN" dist/aligned.apk
+          "$BT/apksigner" sign --ks "$KS" --ks-type PKCS12 --ks-key-alias bukukas \
+            --ks-pass env:PASS --key-pass env:PASS --out dist/Buku-Kas.apk dist/aligned.apk
+          "$BT/apksigner" verify --print-certs dist/Buku-Kas.apk
+          rm -f dist/aligned.apk dist/Buku-Kas.apk.idsig "$KS"
+          ls -l dist
+
+      - name: Simpan sebagai artefak
+        uses: actions/upload-artifact@v4
+        with:
+          name: Buku-Kas-apk
+          path: dist/Buku-Kas.apk
+          retention-days: 30
+
+      - name: Terbitkan di Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="$(jq -r .version package.json)"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then TAG="$GITHUB_REF_NAME"; else TAG="v${VERSION}-build${GITHUB_RUN_NUMBER}"; fi
+          {
+            echo "APK Buku Kas $VERSION untuk Android (build ke-${GITHUB_RUN_NUMBER})."
+            echo
+            echo "Cara pasang: unduh Buku-Kas.apk di bawah, buka berkasnya, lalu izinkan pemasangan dari sumber ini kalau Android menanyakan."
+            if [ "$KUNCI" = "tetap" ]; then
+              echo
+              echo "Memperbarui: pasang APK ini di atas aplikasi lama. Catatan tetap ada selama aplikasi tidak dihapus dulu."
+            else
+              echo
+              echo "APK ini memakai kunci tanda tangan sementara. Kalau Android menolak memasangnya di atas versi lain, simpan cadangan dari Pengaturan, hapus aplikasi lama, pasang APK ini, lalu pulihkan cadangannya."
+              echo "Supaya pembaruan berikutnya bisa langsung dipasang di atas, isi secret ANDROID_KEYSTORE_BASE64 dan ANDROID_KEYSTORE_PASSWORD (lihat README)."
+            fi
+          } > dist/notes.md
+          gh release delete "$TAG" --yes || true
+          gh release create "$TAG" dist/Buku-Kas.apk \
+            --title "Buku Kas $VERSION untuk Android" \
+            --notes-file dist/notes.md \
+            --target "$GITHUB_SHA"
+          {
+            echo "### APK siap (kunci $KUNCI)"
+            echo "Unduh: https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/Buku-Kas.apk"
+          } >> "$GITHUB_STEP_SUMMARY"
