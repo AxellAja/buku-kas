@@ -39,6 +39,32 @@ Supaya muncul sebagai aplikasi di layar utama:
 
 Di Android, tekan lama ikon aplikasi untuk pintasan **Catat transaksi**.
 
+## Aplikasi Android (APK)
+
+Selain versi web, ada file **APK** untuk dipasang seperti aplikasi biasa. Isinya sama dengan versi web, tetapi semua berkas ada di dalam aplikasi, jadi tidak perlu GitHub Pages dan tidak butuh internet sama sekali.
+
+1. Di HP, buka https://github.com/AxellAja/buku-kas/releases/latest lalu unduh **Buku-Kas.apk**.
+2. Buka berkas yang terunduh. Kalau Android menanyakan, izinkan pemasangan dari sumber itu (browser atau aplikasi Berkas). Kalau Play Protect memperingatkan karena aplikasinya tidak dari Play Store, pilih pasang saja.
+3. Buka **Buku Kas** dari daftar aplikasi.
+
+Catatan:
+
+- APK dibangun oleh GitHub Actions ([`android.yml`](.github/workflows/android.yml)) setiap ada tag versi (misalnya `v1.0.1`), atau manual lewat tab **Actions**, pilih *Bangun APK Android*, lalu *Run workflow*. Prosesnya sekitar 5 sampai 10 menit dan memakai Capacitor. Folder [`native/`](native/) berisi pengaturannya.
+- **Kunci tanda tangan tidak disimpan di repo.** Android hanya mau memasang APK baru di atas yang lama kalau ditandatangani kunci yang sama.
+  - *Tanpa pengaturan tambahan*, setiap pembangunan memakai kunci sementara. APK tetap bisa dipasang, tetapi versi berikutnya ditolak kalau dipasang di atas yang lama. Cara memperbarui: simpan cadangan, hapus aplikasi lama, pasang yang baru, lalu pulihkan cadangan.
+  - *Kunci tetap*, disarankan kalau akan sering memperbarui. Buat sekali di komputer yang punya Java:
+
+    ```sh
+    keytool -genkeypair -keystore bukukas.p12 -storetype PKCS12 -alias bukukas -keyalg RSA -keysize 2048 -validity 36500
+    base64 -w0 bukukas.p12
+    ```
+
+    Lalu di GitHub buka **Settings**, **Secrets and variables**, **Actions**, dan buat dua secret: `ANDROID_KEYSTORE_BASE64` (hasil `base64` tadi) dan `ANDROID_KEYSTORE_PASSWORD` (kata sandi yang kamu pilih, dipakai untuk keystore dan kuncinya). Simpan `bukukas.p12` beserta kata sandinya di tempat aman dan jangan di-commit (`.gitignore` dan tes menjaganya). Kalau berkas ini hilang, APK baru tidak bisa dipasang di atas yang lama. Pindah dari kunci sementara ke kunci tetap butuh hapus dan pasang ulang satu kali.
+- Data APK **terpisah** dari data versi web di browser. Untuk pindah, simpan cadangan di salah satunya lalu pulihkan di yang lain.
+- Tombol **Simpan cadangan** dan **Ekspor CSV** membuka lembar bagikan Android. Pilih Drive, Berkas, atau kirim ke dirimu sendiri lewat WhatsApp atau email. Untuk memulihkan, pilih berkas cadangan lewat tombol **Pulihkan**.
+- Alamat aplikasi di dalam APK (`https://localhost`) jangan diubah (`server.androidScheme` di `native/capacitor.config.json`), karena data tersimpan per alamat.
+- iPhone tidak bisa memasang APK. Di iPhone pakai versi web lewat Safari (Tambah ke Layar Utama).
+
 ## Data kamu
 
 - Catatan disimpan di penyimpanan browser (`localStorage`) pada perangkat yang kamu pakai. Tidak ada yang dikirim ke server.
@@ -62,23 +88,26 @@ Service worker berjalan di `localhost`, jadi mode offline bisa dicoba di sana.
 ## Tes
 
 ```sh
-npm test               # tes logika dan daftar berkas offline (Node.js, tanpa dependensi, diuji di Node 22)
+npm test               # tes logika, daftar berkas offline, dan skrip pembungkus Android (Node.js, tanpa dependensi, diuji di Node 22)
 npm run test:browser   # tes di browser sungguhan, butuh Playwright terpasang
 ```
 
-Tes browser membuka aplikasi, menunggu service worker siap, memutus jaringan, lalu mencatat transaksi, membuat target, dan memeriksa laporan tanpa internet.
+Tes browser membuka aplikasi, menunggu service worker siap, memutus jaringan, lalu mencatat transaksi, membuat target, dan memeriksa laporan tanpa internet. Satu tes lagi menjalankan aplikasi dalam mode Android tiruan (tanpa service worker, cadangan lewat lembar bagikan).
+
+Pembangunan APK sendiri hanya berjalan di GitHub Actions karena butuh Android SDK. Skrip pendukungnya (`native/prepare.mjs` dan `native/patch-android.mjs`) diuji di sini tanpa SDK.
 
 ## Merilis versi baru
 
-Setiap rilis, ubah nomor versi di **tiga tempat** supaya sama (`npm test` memeriksanya):
+Setiap rilis, ubah nomor versi di **empat tempat** supaya sama (`npm test` memeriksanya):
 
-1. `VERSION` di `sw.js` (bentuknya `bukukas-1.0.0`)
+1. `VERSION` di `sw.js` (bentuknya `bukukas-1.0.1`)
 2. `APP_VERSION` di `js/env.js`
 3. `version` di `package.json`
+4. `version` di `native/package.json`
 
 Berkas baru yang dibutuhkan aplikasi harus ditambahkan ke daftar `SHELL` di `sw.js`. Tanpa itu berkasnya tidak tersimpan offline, dan tes akan memberi tahu.
 
-Setelah di-push ke `main`, GitHub Pages memperbarui situs. Pengguna yang sudah memasang melihat banner **Versi baru tersedia** dan bisa memuat ulang kapan saja. Pembaruan tidak dipaksakan, jadi tidak memotong catatan yang sedang diketik.
+Setelah di-push ke `main`, GitHub Pages memperbarui situs. Untuk APK baru, buat tag dengan nomor versi yang sama lalu dorong, misalnya `git tag v1.0.2 && git push origin v1.0.2`. GitHub Actions membangunnya dan menaruhnya di Releases. Pengguna versi web yang sudah memasang melihat banner **Versi baru tersedia** dan bisa memuat ulang kapan saja. Pembaruan tidak dipaksakan, jadi tidak memotong catatan yang sedang diketik.
 
 ## Struktur
 
@@ -90,8 +119,10 @@ css/                  retro.css (tema dan komponen), app.css (tata letak layar)
 js/                   store, calc, parse (catat cepat), tampilan per layar
 fonts/                huruf bitmap dan teks, beserta lisensinya
 icons/                ikon aplikasi
-tests/                tes logika, daftar offline, dan browser
+tests/                tes logika, daftar offline, pembungkus Android, dan browser
 tools/                pembuat ikon
+native/               pembungkus Android (Capacitor): konfigurasi, ikon, kunci tanda tangan, skrip
+.github/workflows/    android.yml: membangun dan menerbitkan APK
 ```
 
 ## Lisensi huruf
