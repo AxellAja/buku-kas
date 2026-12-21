@@ -88,9 +88,11 @@ Service worker berjalan di `localhost`, jadi mode offline bisa dicoba di sana.
 ## Tes
 
 ```sh
-npm test               # tes logika, daftar berkas offline, dan skrip pembungkus Android (Node.js, tanpa dependensi, diuji di Node 22)
+npm test               # tes logika, daftar berkas offline, skrip pembungkus Android, dan audit pola UI (Node.js, tanpa dependensi, diuji di Node 22)
 npm run test:browser   # tes di browser sungguhan, butuh Playwright terpasang
 ```
+
+Audit pola UI (`tests/audit.mjs`) menghitung pola yang bermasalah, misalnya menghapus tanpa tombol Urungkan, memakai pola di `ui-ux-audit.json`. Hitungannya tidak boleh melebihi batas di `ui-ux-baseline.json`. Kalau hitungan turun, turunkan angka di baseline supaya tidak bisa naik lagi.
 
 Tes browser membuka aplikasi, menunggu service worker siap, memutus jaringan, lalu mencatat transaksi, membuat target, dan memeriksa laporan tanpa internet. Satu tes lagi menjalankan aplikasi dalam mode Android tiruan (tanpa service worker, cadangan lewat lembar bagikan).
 

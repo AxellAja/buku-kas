@@ -1,0 +1,12 @@
+{
+  "deleteNoUndo": {
+    "js/sheets-core.js": 3,
+    "js/sheets-plan.js": 3,
+    "js/view-settings.js": 2
+  },
+  "disabledSubmit": {
+    "js/view-home.js": 2,
+    "js/view-pages.js": 2,
+    "js/view-settings.js": 1
+  }
+}

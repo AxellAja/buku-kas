@@ -1,0 +1,40 @@
+{
+  "include": [
+    "index.html",
+    "js/**/*.js",
+    "css/**/*.css"
+  ],
+  "exclude": [
+    "tests/**",
+    "native/**",
+    "node_modules/**",
+    "sw.js"
+  ],
+  "checks": {
+    "deleteNoUndo": {
+      "behave": "action.undo",
+      "pattern": "toast\\('[^']*dihapus[^']*'\\)",
+      "fix": "Beri tombol Urungkan di toast atau simpan salinan sebelum menghapus; konfirmasi dua ketuk bukan jalan mundur"
+    },
+    "areYouSure": {
+      "behave": "dialog.confirm",
+      "pattern": "(?i)apakah\\s+(?:kamu|anda)\\s+yakin|are you sure|yakin\\s+(?:ingin|mau)",
+      "fix": "Judul berupa pertanyaan dengan nama objek, isi berupa akibatnya dengan jumlah; lebih baik beri Urungkan daripada bertanya"
+    },
+    "disabledSubmit": {
+      "behave": "action.blocked / form.errorSummary",
+      "pattern": "class=\"btn def\"[^>]*disabled|\\bdisabled\\s*=\\s*!",
+      "fix": "Biarkan tombol aktif dan tampilkan galat per kolom; menonaktifkan hanya boleh dengan petunjuk yang terlihat di dekat tombol"
+    },
+    "nativeDialog": {
+      "behave": "dialog.*",
+      "pattern": "(?<![.\\w])(?:alert|confirm|prompt)\\s*\\(|window\\.(?:alert|confirm|prompt)\\s*\\(",
+      "fix": "Pakai lembar isian atau toast milik aplikasi; dialog bawaan browser tidak bisa diberi gaya dan tidak jalan di semua WebView"
+    },
+    "fullAreaSpinner": {
+      "behave": "page.loading",
+      "pattern": "(?i)spinner|\\bloader\\b|class=\"[^\"]*\\bloading\\b|aria-busy",
+      "fix": "Pakai kerangka yang berbentuk seperti areanya; indikator putar hanya di tombol atau kolom yang sedang bekerja"
+    }
+  }
+}
