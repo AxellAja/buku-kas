@@ -27,7 +27,9 @@ const readJSON = (p, what) => {
 };
 // Pola ditulis untuk ripgrep (PCRE). Satu-satunya fitur PCRE yang dipakai di luar JS adalah awalan (?i).
 const toRegExp = pattern => pattern.startsWith('(?i)') ? new RegExp(pattern.slice(4), 'i') : new RegExp(pattern);
-const globRe = g => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\//g, '(?:.*/)?').replace(/\*\*/g, '.*').replace(/\*/g, '[^/]*') + '$');
+// Diganti dalam satu lintasan: mengganti bertahap akan menimpa tanda bintang di hasil ganti sebelumnya.
+const globRe = g => new RegExp('^' + g.replace(/\*\*\/|\*\*|\*|[.+?^${}()|[\]\\]/g,
+  m => m === '**/' ? '(?:.*/)?' : m === '**' ? '.*' : m === '*' ? '[^/]*' : '\\' + m) + '$');
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'www', 'android']);
 const walk = (dir, out = []) => {
   for (const e of readdirSync(join(root, dir), { withFileTypes: true })) {
@@ -43,6 +45,14 @@ t('setiap pola audit melihat contohnya', () => {
     assert.ok(SAMPLES[name], 'cek ' + name + ' belum punya contoh di tests/audit.mjs');
     assert.ok(toRegExp(c.pattern).test(SAMPLES[name]), 'pola ' + name + ' tidak mengenali contohnya: ' + SAMPLES[name]);
   }
+});
+
+t('pola berkas melihat folder bertingkat', () => {
+  assert.ok(globRe('js/**/*.js').test('js/a.js'), 'js/**/*.js harus melihat berkas langsung di js/');
+  assert.ok(globRe('js/**/*.js').test('js/a/b/c.js'), 'js/**/*.js harus melihat berkas di folder bertingkat');
+  assert.ok(globRe('tests/**').test('tests/a/b.mjs'), 'tests/** harus mencakup seluruh isi folder tes');
+  assert.ok(!globRe('js/**/*.js').test('css/a.js'), 'js/**/*.js tidak boleh melihat folder lain');
+  assert.ok(!globRe('js/*.js').test('js/a/b.js'), 'satu bintang tidak boleh melintasi folder');
 });
 
 t('hitungan pola bermasalah tidak melebihi baseline', () => {
