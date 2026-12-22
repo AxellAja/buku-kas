@@ -84,6 +84,17 @@ const eq = (a, b, m) => ok(a === b, m + (a === b ? '' : `  (dapat: ${JSON.string
   await page.waitForSelector('#sheet', { state: 'hidden' });
   ok((await lcd()).includes('3.465.000'), 'OFFLINE: transaksi lewat formulir tersimpan: ' + await lcd());
 
+  // fokus otomatis formulir tidak boleh merebut kolom yang sudah dipilih pengguna
+  const fokus = await page.evaluate(async () => {
+    document.querySelector('#fab').click();
+    document.querySelector('#fNote').focus();
+    await new Promise(r => setTimeout(r, 200));
+    return document.activeElement.id;
+  });
+  eq(fokus, 'fNote', 'fokus otomatis tidak merebut kolom yang sudah dipilih');
+  await page.click('#sheet [data-act="sheet-close"]');
+  await page.waitForSelector('#sheet', { state: 'hidden' });
+
   // tab riwayat, ada pencarian
   await tab('hist');
   const riwayat = await page.locator('#hList').innerText();

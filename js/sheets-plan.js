@@ -2,7 +2,7 @@
 import { $, $$, esc, today, rp, grp, ymOf, dueText, dshort, addDays } from './util.js';
 import * as store from './store.js';
 import { avgByCat, debtInfo } from './calc.js';
-import { openSheet, closeSheet, toast, arm, moneyVal, moneyAttr, showErr, seg, prog, isSheetOpen, walletOptions, defaultWallet, opts, amtField } from './ui.js';
+import { openSheet, closeSheet, toast, arm, moneyVal, moneyAttr, showErr, seg, prog, isSheetOpen, walletOptions, defaultWallet, opts, amtField, autoFocus } from './ui.js';
 
 const state = store.state;
 
@@ -42,7 +42,7 @@ export function openRec(id, preset) {
     <p class="err" id="fErr" role="alert" hidden></p>
     <div class="actions">${r ? '<button type="button" class="btn danger" data-act="r-del">Hapus</button>' : ''}<button type="button" class="btn def" data-act="r-save">Simpan</button></div>`);
   sh.dataset.edit = r ? r.id : ''; sh.dataset.rtype = type;
-  if (!r && !preset) setTimeout(() => { const n = $('#rName'); if (n) n.focus(); }, 60);
+  if (!r && !preset) autoFocus('rName');
 }
 function submitRec() {
   const sh = $('#sheet'), s = state(), type = sh.dataset.rtype || 'out';
@@ -78,7 +78,7 @@ export function openDebt(kind, id) {
     <div class="actions"><button type="button" class="btn def" data-act="d-save">Simpan</button></div>`);
   sh.dataset.edit = d ? d.id : ''; sh.dataset.dkind = kind;
   debtLabels(kind);
-  if (!d) setTimeout(() => { const n = $('#dPerson'); if (n) n.focus(); }, 60);
+  if (!d) autoFocus('dPerson');
 }
 function submitDebt() {
   const sh = $('#sheet'), edit = sh.dataset.edit, kind = sh.dataset.dkind || 'utang';
@@ -140,7 +140,7 @@ export function openAsset(id) {
     <p class="err" id="fErr" role="alert" hidden></p>
     <div class="actions">${a ? '<button type="button" class="btn danger" data-act="a-del">Hapus</button>' : ''}<button type="button" class="btn def" data-act="a-save">Simpan</button></div>`);
   sh.dataset.edit = a ? a.id : '';
-  if (!a) setTimeout(() => { const n = $('#aName'); if (n) n.focus(); }, 60);
+  if (!a) autoFocus('aName');
 }
 function submitAsset() {
   const sh = $('#sheet'), name = $('#aName').value.trim(), value = moneyVal($('#aVal'));

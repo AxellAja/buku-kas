@@ -2,7 +2,7 @@
 import { $, esc, today, rp, addMonthsClamp } from './util.js';
 import * as store from './store.js';
 import { balances } from './calc.js';
-import { openSheet, closeSheet, toast, arm, moneyVal, showErr, walletOptions, defaultWallet, seg, amtField } from './ui.js';
+import { openSheet, closeSheet, toast, arm, moneyVal, showErr, walletOptions, defaultWallet, seg, amtField, autoFocus } from './ui.js';
 import { openDebtDetail } from './sheets-plan.js';
 
 const state = store.state;
@@ -52,7 +52,7 @@ export function openTx(o = {}) {
     <div class="actions">${ed ? '<button type="button" class="btn danger" data-act="f-del">Hapus</button>' : ''}<button type="button" class="btn def" data-act="f-save">Simpan</button></div>
     ${kids ? `<p class="hint" style="margin-top:8px">Menghapus transaksi ini juga menghapus ${kids} setoran otomatis yang menempel padanya.</p>` : ''}`);
   sh.dataset.type = type; sh.dataset.dir = String(v.dir); sh.dataset.edit = ed ? ed.id : '';
-  if (!ed && !o.amount) setTimeout(() => { const a = $('#fAmt'); if (a) a.focus(); }, 60);
+  if (!ed && !o.amount) autoFocus('fAmt');
 }
 function submitTx() {
   const sh = $('#sheet'), s = state(), type = sh.dataset.type, edId = sh.dataset.edit;
@@ -102,7 +102,7 @@ export function openWallet(id, preset) {
     <p class="err" id="fErr" role="alert" hidden></p>
     <div class="actions">${w ? '<button type="button" class="btn danger" data-act="w-del">Hapus</button>' : ''}<button type="button" class="btn def" data-act="w-save">Simpan</button></div>`);
   sh.dataset.edit = w ? w.id : ''; sh.dataset.kind = kind;
-  if (!w && !preset) setTimeout(() => { const n = $('#wName'); if (n) n.focus(); }, 60);
+  if (!w && !preset) autoFocus('wName');
 }
 function submitWallet() {
   const sh = $('#sheet'), name = $('#wName').value.trim();
@@ -134,7 +134,7 @@ export function openGoal(id, preset) {
     <div class="actions">${g ? '<button type="button" class="btn danger" data-act="g-del">Hapus</button>' : ''}<button type="button" class="btn def" data-act="g-save">Simpan</button></div>
     ${g && saved ? `<p class="hint" style="margin-top:8px">Menghapus target mengembalikan ${rp(saved)} ke dompet asal.</p>` : ''}`);
   sh.dataset.edit = g ? g.id : '';
-  if (!g && !preset) setTimeout(() => { const n = $('#gName'); if (n) n.focus(); }, 60);
+  if (!g && !preset) autoFocus('gName');
 }
 function submitGoal() {
   const sh = $('#sheet'), name = $('#gName').value.trim(), target = moneyVal($('#gTarget'));

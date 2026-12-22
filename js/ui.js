@@ -135,6 +135,10 @@ export function openSheet(title, body) {
 function hideSheet() { sheetOpen = false; const sh = $('#sheet'); sh.hidden = true; sh.innerHTML = ''; ['type', 'dir', 'edit', 'kind', 'id', 'rtype', 'dkind'].forEach(k => { delete sh.dataset[k]; }); $('#scrim').hidden = true; document.body.classList.remove('lock'); }
 export function closeSheet() { if (!sheetOpen) return; if (stack.includes('sheet')) { try { history.back(); return; } catch (e) { /* lanjut */ } } hideSheet(); }
 export const isSheetOpen = () => sheetOpen;
+// Fokus otomatis ke kolom pertama sesaat setelah formulir terbuka, kecuali pengguna sudah pindah ke kolom lain di formulir.
+export function autoFocus(id) {
+  setTimeout(() => { const el = $('#' + id), sh = $('#sheet'); if (el && !sh.contains(document.activeElement)) el.focus(); }, 60);
+}
 export function openPage(name) {
   const had = stack.includes('page');
   U.page = name;
