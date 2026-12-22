@@ -57,12 +57,35 @@ export function load() {
   normalize(); ver++;
 }
 export function reloadFromStorage() { if (!demoOn) { load(); emit(); } }
-export function enterDemo(obj) { if (!demoOn) realKeep = S; S = migrate(obj); demoOn = true; normalize(); ver++; emit(); }
-export function exitDemo() { if (!demoOn) return; S = realKeep; realKeep = null; demoOn = false; normalize(); ver++; emit(); }
+export function enterDemo(obj) { if (!demoOn) realKeep = S; S = migrate(obj); demoOn = true; epoch++; normalize(); ver++; emit(); }
+export function exitDemo() { if (!demoOn) return; S = realKeep; realKeep = null; demoOn = false; epoch++; normalize(); ver++; emit(); }
 
 export const getLastWallet = () => lsGet(LASTW_KEY);
 export const setLastWallet = id => { lsSet(LASTW_KEY, id); };
 export const themePref = () => lsGet(THEME_KEY) || 'auto';
+
+// ---- urungkan hapus ----
+// Penghapusan mengembalikan { undo, extra }. undo() memasang kembali persis yang terhapus tanpa menimpa perubahan lain,
+// hanya sekali, dan tidak berbuat apa-apa kalau datanya sudah diganti (pulihkan cadangan, hapus semua, data contoh).
+let epoch = 0;
+// Mencabut isi daftar yang cocok dan mencatat posisinya.
+function takeOut(list, match) {
+  const taken = [];
+  for (let i = list.length - 1; i >= 0; i--) if (match(list[i])) taken.unshift([i, list.splice(i, 1)[0]]);
+  return taken;
+}
+// Memasang kembali di posisi semula; id yang sudah ada lagi dilewati.
+function putBack(list, taken) {
+  taken.forEach(([i, item]) => { if (!list.some(x => x.id === item.id)) list.splice(Math.min(i, list.length), 0, item); });
+}
+function undoFn(restoreInto) {
+  const at = epoch;
+  let used = false;
+  return () => {
+    if (used || at !== epoch) return false;
+    used = true; commit(restoreInto); return true;
+  };
+}
 
 // ---- kategori ----
 export function catList(s, type) {
@@ -126,7 +149,11 @@ export function replaceTx(id, next) {
     }
   });
 }
-export function deleteTx(id) { commit(s => { s.tx = s.tx.filter(t => t.id !== id && t.parent !== id); }); }
+export function deleteTx(id) {
+  let taken = [];
+  commit(s => { taken = takeOut(s.tx, t => t.id === id || t.parent === id); });
+  return { extra: taken.filter(([, t]) => t.id !== id).length, undo: undoFn(s => putBack(s.tx, taken)) };
+}
 export const childrenOf = id => S.tx.filter(t => t.parent === id);
 
 // ---- dompet dan target ----
@@ -152,17 +179,25 @@ export function saveGoal(g) {
 }
 // Menghapus target mengembalikan dana ke dompet asal, karena setoran ikut dihapus.
 export function deleteGoal(id) {
+  let goals = [], tx = [];
+  const cleared = [];
   commit(s => {
-    s.tx = s.tx.filter(t => t.goal !== id);
-    s.goals = s.goals.filter(g => g.id !== id);
-    if (s.rules.incomeGoal === id) s.rules.incomeGoal = '';
-    if (s.rules.roundGoal === id) s.rules.roundGoal = '';
+    tx = takeOut(s.tx, t => t.goal === id);
+    goals = takeOut(s.goals, g => g.id === id);
+    ['incomeGoal', 'roundGoal'].forEach(k => { if (s.rules[k] === id) { s.rules[k] = ''; cleared.push(k); } });
   });
+  return { extra: tx.length, undo: undoFn(s => {
+    putBack(s.goals, goals); putBack(s.tx, tx);
+    cleared.forEach(k => { if (!s.rules[k]) s.rules[k] = id; });
+  }) };
 }
 
 // ---- anggaran dan aturan ----
 export function setBudgets(map) {
-  commit(s => { const b = {}; Object.entries(map).forEach(([k, v]) => { v = Math.round(+v || 0); if (v > 0) b[k] = v; }); s.budgets = b; });
+  let before = {};
+  commit(s => { before = s.budgets; const b = {}; Object.entries(map).forEach(([k, v]) => { v = Math.round(+v || 0); if (v > 0) b[k] = v; }); s.budgets = b; });
+  // Urungkan hanya mengisi kategori yang sekarang kosong, supaya anggaran yang diisi lagi tidak tertimpa.
+  return { undo: undoFn(s => { s.budgets = Object.assign({}, before, s.budgets); }) };
 }
 export function setRules(patch) { commit(s => { Object.assign(s.rules, patch); }); }
 export function setSettings(patch) {
@@ -193,7 +228,11 @@ export function saveRec(r) {
   });
   return id;
 }
-export function deleteRec(id) { commit(s => { s.recurring = s.recurring.filter(r => r.id !== id); }); }
+export function deleteRec(id) {
+  let taken = [];
+  commit(s => { taken = takeOut(s.recurring, r => r.id === id); });
+  return { extra: 0, undo: undoFn(s => putBack(s.recurring, taken)) };
+}
 export function payRec(id, on = today()) {
   commit(s => {
     const r = s.recurring.find(x => x.id === id); if (!r) return;
@@ -238,7 +277,12 @@ export function updateDebt(id, patch) { commit(s => { const d = s.debts.find(x =
 export function payDebt(id, { amount, wallet, date, note }) {
   commit(s => { const d = s.debts.find(x => x.id === id); if (d) s.tx.push(debtTx(d, 'pay', amount, wallet || '', date || today(), note)); });
 }
-export function deleteDebt(id) { commit(s => { s.debts = s.debts.filter(d => d.id !== id); s.tx = s.tx.filter(t => t.debt !== id); }); }
+export function deleteDebt(id) {
+  let debts = [], tx = [];
+  commit(s => { debts = takeOut(s.debts, d => d.id === id); tx = takeOut(s.tx, t => t.debt === id); });
+  // extra = pembayaran yang ikut terhapus; catatan awal utang bagian dari utangnya sendiri.
+  return { extra: tx.filter(([, t]) => t.role === 'pay').length, undo: undoFn(s => { putBack(s.debts, debts); putBack(s.tx, tx); }) };
+}
 // Patungan: saya bayar semua, bagian teman jadi piutang.
 export function addSplit({ wallet, date, cat, note, myShare, people }) {
   commit(s => {
@@ -259,7 +303,11 @@ export function saveAsset(a) {
   });
   return id;
 }
-export function deleteAsset(id) { commit(s => { s.assets = s.assets.filter(a => a.id !== id); }); }
+export function deleteAsset(id) {
+  let taken = [];
+  commit(s => { taken = takeOut(s.assets, a => a.id === id); });
+  return { extra: 0, undo: undoFn(s => putBack(s.assets, taken)) };
+}
 
 // ---- cadangan ----
 export function exportJSON() { return JSON.stringify(Object.assign({ app: 'bukukas', exported: new Date().toISOString() }, S), null, 1); }
@@ -272,8 +320,8 @@ export function parseBackup(text) {
   return { data, summary: { wallets: data.wallets.length, tx: data.tx.length, goals: data.goals.length, debts: data.debts.length } };
 }
 export function restore(data) {
-  lsSet(KEY + '.prev', JSON.stringify(S));
+  lsSet(KEY + '.prev', JSON.stringify(S)); epoch++;
   commit(s => { Object.keys(s).forEach(k => { delete s[k]; }); Object.assign(s, data); });
 }
-export function resetAll() { lsSet(KEY + '.prev', JSON.stringify(S)); commit(s => { Object.keys(s).forEach(k => { delete s[k]; }); Object.assign(s, blank()); }); }
+export function resetAll() { lsSet(KEY + '.prev', JSON.stringify(S)); epoch++; commit(s => { Object.keys(s).forEach(k => { delete s[k]; }); Object.assign(s, blank()); }); }
 export function markBackup() { commit(s => { s.settings.lastBackup = today(); }); }

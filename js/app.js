@@ -1,7 +1,7 @@
 // Titik masuk: memuat data, menggambar layar, mengurus peristiwa, mode offline, dan pemasangan.
 import { $, $$, esc, today, monthShift } from './util.js';
 import * as store from './store.js';
-import { U, setRender, initNav, closeSheet, isSheetOpen, openPage, leavePage, keepFocus, toast, moneyFmt, maxMonth, minMonth } from './ui.js';
+import { U, setRender, initNav, closeSheet, isSheetOpen, openPage, leavePage, keepFocus, toast, runUndo, acts as uiActs, moneyFmt, maxMonth, minMonth } from './ui.js';
 import * as core from './sheets-core.js';
 import * as planS from './sheets-plan.js';
 import * as home from './view-home.js';
@@ -110,7 +110,7 @@ const nav = {
     render();
   }
 };
-const ACTS = Object.assign({}, core.acts, planS.acts, home.acts, hist.acts, planV.acts, report.acts, pages.acts, settings.acts, nav);
+const ACTS = Object.assign({}, core.acts, planS.acts, home.acts, hist.acts, planV.acts, report.acts, pages.acts, settings.acts, uiActs, nav);
 const CHG = Object.assign({}, core.chg, planS.chg, home.chg, hist.chg, planV.chg, pages.chg, settings.chg);
 const INP = Object.assign({}, home.inp, hist.inp, pages.inp);
 const ENTER = Object.assign({}, home.enter);
@@ -143,6 +143,9 @@ function wire() {
       }
     } else if (e.key === 'Escape') {
       if (menuOpen()) setMenu(false); else if (isSheetOpen()) closeSheet(); else if (U.page) leavePage();
+    } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
+      // di kolom isian, Ctrl/Cmd+Z tetap membatalkan ketikan
+      if (!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && runUndo()) e.preventDefault();
     }
   });
   window.addEventListener('storage', e => { if (e.key === store.KEY && !store.isDemo()) store.reloadFromStorage(); });

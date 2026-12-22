@@ -55,6 +55,15 @@ t('pola berkas melihat folder bertingkat', () => {
   assert.ok(!globRe('js/*.js').test('js/a/b.js'), 'satu bintang tidak boleh melintasi folder');
 });
 
+t('pola deleteNoUndo melihat toast gabungan dan templat, bukan toast yang punya undo', () => {
+  const re = toRegExp(readJSON(cfgPath, 'ui-ux-audit.json').checks.deleteNoUndo.pattern);
+  assert.ok(re.test("toast('Transaksi dihapus' + tambahan);"), 'toast gabungan harus terhitung');
+  assert.ok(re.test('toast(`Aset ${name} dihapus`);'), 'toast templat harus terhitung');
+  assert.ok(!re.test("toast('Transaksi dihapus' + tambahan, { undo: r.undo });"), 'toast dengan undo bukan pelanggaran');
+  assert.ok(!re.test("toast('x'); // catatan dihapus"), 'komentar di luar toast bukan pelanggaran');
+  assert.ok(!re.test("toast('Masih dipakai, jadi belum bisa dihapus.')"), 'pesan penolakan hapus bukan pelanggaran');
+});
+
 t('hitungan pola bermasalah tidak melebihi baseline', () => {
   const cfg = readJSON(cfgPath, 'ui-ux-audit.json'), base = readJSON(basePath, 'ui-ux-baseline.json');
   const inc = cfg.include.map(globRe), exc = cfg.exclude.map(globRe);

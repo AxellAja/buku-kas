@@ -86,7 +86,8 @@ const eq = (a, b, m) => ok(a === b, m + (a === b ? '' : `  (dapat: ${JSON.string
 
   // tab riwayat, ada pencarian
   await tab('hist');
-  ok((await page.locator('#hList').innerText()).includes('Ojek'), 'riwayat menampilkan Ojek');
+  const riwayat = await page.locator('#hList').innerText();
+  ok(riwayat.includes('Ojek'), 'riwayat menampilkan Ojek' + (riwayat.includes('Ojek') ? '' : ' (dapat: ' + JSON.stringify(riwayat.slice(0, 300)) + ')'));
   await page.fill('#hSearch', 'gaji');
   await page.waitForTimeout(100);
   const hl = await page.locator('#hList').innerText();
@@ -94,6 +95,29 @@ const eq = (a, b, m) => ok(a === b, m + (a === b ? '' : `  (dapat: ${JSON.string
   await page.fill('#hSearch', '');
   await page.click('button[data-act="h-filter"][data-v="in"]');
   ok(!(await page.locator('#hList').innerText()).includes('Ojek'), 'penyaring Masuk menyembunyikan pengeluaran');
+  await page.click('button[data-act="h-filter"][data-v="all"]');
+
+  // hapus lalu urungkan: transaksi, dengan pintasan Ctrl+Z
+  const hList = async () => page.locator('#hList').innerText();
+  const armedDelete = async act => {
+    const del = page.locator(`[data-act="${act}"]`);
+    await del.click(); await page.waitForTimeout(600); await del.click();
+    await page.waitForSelector('#sheet', { state: 'hidden' });
+  };
+  await page.click('#hList button.row:has-text("Ojek")');
+  await page.waitForSelector('#sheet:not([hidden])');
+  await armedDelete('f-del');
+  ok((await toastText()).includes('Transaksi dihapus') && (await toastText()).includes('Urungkan'), 'hapus transaksi menawarkan Urungkan: ' + await toastText());
+  ok(!(await hList()).includes('Ojek'), 'transaksi hilang dari riwayat');
+  await page.focus('#hSearch');
+  await page.keyboard.press('Control+z');
+  ok(!(await hList()).includes('Ojek'), 'Ctrl+Z di kolom isian tidak mengurungkan hapusan');
+  await page.locator('#hSearch').blur();
+  await page.keyboard.press('Control+z');
+  await page.waitForTimeout(150);
+  ok((await hList()).includes('Ojek'), 'Ctrl+Z di luar kolom isian mengembalikan transaksi');
+  eq(await toastText(), 'Dikembalikan', 'hasil urungkan diumumkan');
+  eq(await page.locator('#toast button').count(), 0, 'toast biasa tidak punya tombol');
 
   // target tabungan
   await tab('plan');
@@ -111,6 +135,31 @@ const eq = (a, b, m) => ok(a === b, m + (a === b ? '' : `  (dapat: ${JSON.string
   await page.waitForSelector('#sheet', { state: 'hidden' });
   ok((await page.locator('#view').innerText()).includes('10%'), 'setoran 100rb ke target 1jt menjadi 10%');
 
+  // hapus lalu urungkan: target, dengan ketukan ganda dan papan ketik
+  const view = async () => page.locator('#view').innerText();
+  await page.click('button[data-act="g-edit"]');
+  await page.waitForSelector('#sheet:not([hidden])');
+  const gdel = page.locator('[data-act="g-del"]');
+  await gdel.click(); await page.waitForTimeout(100); await gdel.click();
+  eq(await page.locator('#sheet').isHidden(), false, 'dua ketukan cepat pada Hapus belum menghapus');
+  await page.waitForTimeout(600); await gdel.click();
+  await page.waitForSelector('#sheet', { state: 'hidden' });
+  const gt = (await toastText()).replace(/\s+/g, ' ');
+  ok(gt.includes('Target Dana darurat dihapus, 1 catatan tabungan ikut terhapus') && gt.includes('Urungkan'), 'toast menyebut yang dihapus dan menawarkan Urungkan: ' + gt);
+  eq(await page.locator('[data-act="g-edit"]').count(), 0, 'kartu target hilang dari daftar');
+  let reached = false;
+  for (let i = 0; i < 40 && !reached; i++) {
+    await page.keyboard.press('Tab');
+    reached = await page.evaluate(() => !!document.activeElement && document.activeElement.dataset.act === 'toast-undo');
+  }
+  ok(reached, 'tombol Urungkan terjangkau lewat Tab');
+  await page.waitForTimeout(8500);
+  ok(await page.locator('#toast.show button').isVisible(), 'hitung mundur berhenti selama tombol Urungkan berfokus');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(200);
+  ok((await page.locator('[data-act="g-edit"]').count()) === 1 && (await view()).includes('10%'), 'Urungkan mengembalikan target dan setorannya');
+  eq(await toastText(), 'Dikembalikan', 'hasil urungkan diumumkan');
+
   // anggaran
   await page.click('button[data-act="plan-tab"][data-v="budget"]');
   await page.click('[data-act="b-set"]');
@@ -120,6 +169,19 @@ const eq = (a, b, m) => ok(a === b, m + (a === b ? '' : `  (dapat: ${JSON.string
   await page.waitForSelector('#sheet', { state: 'hidden' });
   const bt = await page.locator('#view').innerText();
   ok(bt.includes('Makan & minum') && bt.includes('25%'), 'anggaran Makan & minum 100rb terpakai 25%');
+  eq(await page.locator('#toast button').count(), 0, 'menyimpan anggaran tidak menawarkan Urungkan');
+
+  // anggaran dikosongkan lalu diurungkan dengan tombol toast
+  await page.click('[data-act="b-set"]');
+  await page.waitForSelector('#sheet:not([hidden])');
+  await page.fill('.bi[data-cat="Makan & minum"]', '');
+  await page.click('[data-act="b-save"]');
+  await page.waitForSelector('#sheet', { state: 'hidden' });
+  ok((await toastText()).includes('Anggaran dikosongkan'), 'toast anggaran dikosongkan: ' + await toastText());
+  ok(!(await view()).includes('25%'), 'anggaran hilang');
+  await page.click('#toast button[data-act="toast-undo"]');
+  await page.waitForTimeout(150);
+  ok((await view()).includes('25%'), 'Urungkan mengembalikan anggaran');
 
   // laporan
   await tab('report');
@@ -168,6 +230,40 @@ const eq = (a, b, m) => ok(a === b, m + (a === b ? '' : `  (dapat: ${JSON.string
   await page.goBack();
   await page.waitForSelector('.lcd svg');
   ok(true, 'tombol Back keluar dari halaman Pengaturan ke Beranda');
+
+  // ===== hapus lalu urungkan untuk tagihan, utang, dan aset (data contoh, konteks baru) =====
+  {
+    const c2 = await b.newContext({ viewport: { width: 390, height: 844 } });
+    const p2 = await c2.newPage();
+    p2.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+    p2.on('pageerror', e => errs.push('pageerror: ' + e.message));
+    await p2.goto(url);
+    await p2.waitForSelector('#view .win');
+    await p2.click('[data-act="demo"]');
+    await p2.waitForSelector('.lcd svg');
+    const hapusUrungkan = async (nama, baris, aksi) => {
+      const n = await p2.locator(baris).count();
+      await p2.locator(baris).first().click();
+      await p2.waitForSelector('#sheet:not([hidden])');
+      const del = p2.locator(`#sheet [data-act="${aksi}"]`);
+      await del.click(); await p2.waitForTimeout(600); await del.click();
+      await p2.waitForSelector('#sheet', { state: 'hidden' });
+      const t = (await p2.locator('#toast').innerText()).replace(/\s+/g, ' ');
+      ok(t.startsWith(nama + ' ') && t.includes('dihapus') && t.includes('Urungkan'), `hapus ${nama.toLowerCase()} menawarkan Urungkan: ${t}`);
+      eq(await p2.locator(baris).count(), n - 1, `${nama.toLowerCase()} hilang dari daftar`);
+      await p2.locator('#toast [data-act="toast-undo"]').click({ timeout: 2000 }).catch(() => ok(false, `tombol Urungkan ${nama.toLowerCase()} tidak bisa diketuk`));
+      await p2.waitForTimeout(150);
+      eq(await p2.locator(baris).count(), n, `${nama.toLowerCase()} kembali sesudah Urungkan`);
+    };
+    await p2.click('.taskbar .tab[data-v="plan"]');
+    await p2.click('button[data-act="plan-tab"][data-v="bills"]');
+    await hapusUrungkan('Tagihan', '#view button.row[data-act="r-edit"]', 'r-del');
+    await p2.click('#startBtn'); await p2.click('[data-act="go"][data-v="debts"]');
+    await hapusUrungkan('Catatan', '#view button.row[data-act="d-open"]', 'd-del');
+    await p2.click('[data-act="page-back"]'); await p2.click('#startBtn'); await p2.click('[data-act="go"][data-v="assets"]');
+    await hapusUrungkan('Aset', '#view button.row[data-act="a-edit"]', 'a-del');
+    await c2.close();
+  }
 
   await ctx.setOffline(false);
   ok(errs.length === 0, 'tidak ada galat JavaScript' + (errs.length ? ':\n' + errs.join('\n') : ''));

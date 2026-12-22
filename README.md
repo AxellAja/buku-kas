@@ -23,6 +23,7 @@ Ada dua tema retro: **Klasik** (abu-abu perak, teal, dan bilah judul biru ala Wi
 - **Aset dan kekayaan bersih**.
 - **Laporan** bulanan dan tahunan: grafik enam bulan terakhir, pengeluaran per hari, per kategori, catatan otomatis, dan ekspor CSV.
 - **Riwayat** dengan pencarian dan filter jenis, dompet, dan kategori.
+- **Urungkan hapus**: menghapus perlu dua ketukan, lalu pemberitahuan menawarkan tombol **Urungkan** (juga Ctrl atau Cmd+Z) untuk transaksi, target, tagihan, utang, aset, dan anggaran yang dikosongkan.
 - **Pengingat** di Beranda: tagihan dan utang yang segera jatuh tempo, anggaran hampir habis, dan cadangan data yang sudah lama.
 - **Cadangan dan pulihkan** lewat berkas JSON, tombol sembunyikan angka, dan data contoh untuk mencoba.
 

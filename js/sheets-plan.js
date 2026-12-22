@@ -161,7 +161,10 @@ export const acts = {
   },
   'b-save': () => {
     const map = {}; $$('.bi').forEach(el => { const v = moneyVal(el); if (v) map[el.dataset.cat] = v; });
-    store.setBudgets(map); closeSheet(); toast(Object.keys(map).length ? 'Anggaran disimpan' : 'Anggaran dikosongkan');
+    const had = Object.keys(state().budgets).length, r = store.setBudgets(map);
+    closeSheet();
+    if (Object.keys(map).length) toast('Anggaran disimpan');
+    else toast('Anggaran dikosongkan', had ? { undo: r.undo, hint: 'Urungkan kosongkan anggaran' } : {});
   },
   'r-new': el => openRec(null, el.dataset.v),
   'r-edit': el => openRec(el.dataset.id),
@@ -171,7 +174,7 @@ export const acts = {
     $('#rName').value = n; sh.dataset.rtype = type; $('#rTypeWrap').innerHTML = seg([['out', 'Tagihan'], ['in', 'Pemasukan']], type, 'r-type'); $('#rCat').innerHTML = catOpts(type, p.cat || '');
   },
   'r-save': () => submitRec(),
-  'r-del': el => { const id = $('#sheet').dataset.edit; arm(el, () => { store.deleteRec(id); closeSheet(); toast('Tagihan dihapus'); }); },
+  'r-del': el => { const id = $('#sheet').dataset.edit; arm(el, () => { const x = state().recurring.find(y => y.id === id), r = store.deleteRec(id); closeSheet(); toast('Tagihan ' + (x ? x.name + ' ' : '') + 'dihapus', { undo: r.undo, hint: 'Urungkan hapus tagihan' }); }); },
   'r-pay': el => {
     const r = state().recurring.find(x => x.id === el.dataset.id); if (!r) return;
     store.payRec(r.id); if (isSheetOpen()) closeSheet();
@@ -184,10 +187,10 @@ export const acts = {
   'd-save': () => submitDebt(),
   'd-pay': () => payDebt(),
   'd-edit': () => openDebt(null, $('#sheet').dataset.edit),
-  'd-del': el => { const id = $('#sheet').dataset.edit; arm(el, () => { store.deleteDebt(id); closeSheet(); toast('Catatan dihapus'); }); },
+  'd-del': el => { const id = $('#sheet').dataset.edit; arm(el, () => { const d = state().debts.find(x => x.id === id), r = store.deleteDebt(id); closeSheet(); toast('Catatan ' + (d ? d.person + ' ' : '') + 'dihapus' + (r.extra ? ', ' + r.extra + ' pembayaran ikut terhapus' : ''), { undo: r.undo, hint: 'Urungkan hapus catatan' }); }); },
   'a-new': () => openAsset(),
   'a-edit': el => openAsset(el.dataset.id),
   'a-save': () => submitAsset(),
-  'a-del': el => { const id = $('#sheet').dataset.edit; arm(el, () => { store.deleteAsset(id); closeSheet(); toast('Aset dihapus'); }); }
+  'a-del': el => { const id = $('#sheet').dataset.edit; arm(el, () => { const a = state().assets.find(x => x.id === id), r = store.deleteAsset(id); closeSheet(); toast('Aset ' + (a ? a.name + ' ' : '') + 'dihapus', { undo: r.undo, hint: 'Urungkan hapus aset' }); }); }
 };
 export const chg = {};

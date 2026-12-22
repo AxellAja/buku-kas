@@ -13,7 +13,7 @@
   "checks": {
     "deleteNoUndo": {
       "behave": "action.undo",
-      "pattern": "toast\\('[^']*dihapus[^']*'\\)",
+      "pattern": "^(?!.*\\bundo\\b)(?!.*bisa dihapus).*toast\\([^;]*dihapus",
       "fix": "Beri tombol Urungkan di toast atau simpan salinan sebelum menghapus; konfirmasi dua ketuk bukan jalan mundur"
     },
     "areYouSure": {

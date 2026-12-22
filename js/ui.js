@@ -64,11 +64,52 @@ export const amtField = (id, label, val, sm) => `<label class="field"><span clas
 export function showErr(msg) { const e = $('#fErr'); if (!e) return; e.textContent = msg; e.hidden = false; e.scrollIntoView({ block: 'nearest' }); }
 
 // ---- toast dan konfirmasi dua langkah ----
-let toastT = null;
-export function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2800); }
+let toastT = null, toastMs = 2800, pendingUndo = null;
+function hideToast() {
+  const t = $('#toast');
+  t.classList.remove('show', 'act'); pendingUndo = null;
+  const b = t.querySelector('button'); if (b) b.remove();
+}
+function startTimer() { clearTimeout(toastT); toastT = setTimeout(hideToast, toastMs); }
+// Hitungan mundur berhenti selama toast disentuh penunjuk atau berfokus, supaya tombol Urungkan sempat dipakai.
+function holdToast(t) {
+  if (t.dataset.hold) return;
+  t.dataset.hold = '1';
+  const hold = () => clearTimeout(toastT);
+  const release = () => { if (t.classList.contains('show') && !t.matches(':hover') && !t.contains(document.activeElement)) startTimer(); };
+  t.addEventListener('mouseenter', hold); t.addEventListener('focusin', hold);
+  t.addEventListener('mouseleave', release); t.addEventListener('focusout', () => setTimeout(release, 0));
+}
+// toast(pesan) biasa hilang sendiri. Dengan { undo } muncul tombol Urungkan (hint = label pembaca layar) minimal 8 detik.
+export function toast(msg, o = {}) {
+  const t = $('#toast');
+  holdToast(t);
+  pendingUndo = o.undo || null;
+  t.textContent = msg;
+  t.classList.toggle('act', !!pendingUndo);
+  if (pendingUndo) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn sm'; b.dataset.act = 'toast-undo'; b.textContent = 'Urungkan';
+    if (o.hint) b.setAttribute('aria-label', o.hint);
+    t.appendChild(b);
+  }
+  t.classList.add('show');
+  toastMs = pendingUndo ? Math.max(o.ms || 0, 8000) : (o.ms || 2800);
+  startTimer();
+}
+// Menjalankan Urungkan dari toast yang sedang tampil (tombol atau Ctrl/Cmd+Z). Mengembalikan false bila tidak ada.
+export function runUndo() {
+  const undo = pendingUndo; if (!undo) return false;
+  pendingUndo = null;
+  toast(undo() === false ? 'Tidak bisa dikembalikan' : 'Dikembalikan');
+  return true;
+}
+export const acts = { 'toast-undo': () => { runUndo(); } };
+
 export function arm(b, fn, label = 'Tekan lagi untuk hapus') {
-  if (b.dataset.armed) { fn(); return; }
-  b.dataset.armed = '1'; b.dataset.old = b.innerHTML; b.classList.add('armed'); b.textContent = label;
+  // ketukan ganda yang tidak disengaja tidak boleh langsung menghapus
+  if (b.dataset.armed) { if (Date.now() - +b.dataset.armed >= 500) fn(); return; }
+  b.dataset.armed = String(Date.now()); b.dataset.old = b.innerHTML; b.classList.add('armed'); b.textContent = label;
   setTimeout(() => { if (b.isConnected && b.dataset.armed) { delete b.dataset.armed; b.classList.remove('armed'); b.innerHTML = b.dataset.old; } }, 4000);
 }
 

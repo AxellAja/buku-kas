@@ -40,6 +40,10 @@ body.lock{overflow:hidden}
 .sheet .sb{overflow-y:auto;overscroll-behavior:contain;padding:12px 12px calc(14px + env(safe-area-inset-bottom))}
 .toast{position:fixed;left:50%;bottom:calc(var(--tbh) + 70px + env(safe-area-inset-bottom));z-index:60;transform:translateX(-50%);max-width:min(92vw,440px);padding:6px 12px;background:var(--tip);color:var(--tipink);border:1px solid #000;box-shadow:2px 2px 0 rgba(0,0,0,.45);font:16px/22px var(--px);text-align:center;opacity:0;pointer-events:none}
 .toast.show{opacity:1}
+.toast{width:max-content}
+.toast.act{display:flex;align-items:center;gap:10px;text-align:left}
+.toast.act.show{pointer-events:auto}
+.toast.act .btn{flex:none}
 .bars .note{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .bars .note .btn{min-height:36px}
 

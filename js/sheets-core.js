@@ -153,7 +153,7 @@ export const acts = {
   'f-type': el => { const sh = $('#sheet'), v = collect(); sh.dataset.type = el.dataset.v; $('#fTypeWrap').innerHTML = seg(TYPES, el.dataset.v, 'f-type'); $('#fDyn').innerHTML = dynHTML(el.dataset.v, v); },
   'f-dir': el => { const sh = $('#sheet'), v = collect(); v.dir = +el.dataset.v; sh.dataset.dir = String(v.dir); $('#fDyn').innerHTML = dynHTML('save', v); },
   'f-save': () => submitTx(),
-  'f-del': el => { const id = $('#sheet').dataset.edit; arm(el, () => { store.deleteTx(id); closeSheet(); toast('Transaksi dihapus'); }); },
+  'f-del': el => { const id = $('#sheet').dataset.edit; arm(el, () => { const r = store.deleteTx(id); closeSheet(); toast('Transaksi dihapus' + (r.extra ? ', ' + r.extra + ' setoran otomatis ikut terhapus' : ''), { undo: r.undo, hint: 'Urungkan hapus transaksi' }); }); },
   'w-new': el => openWallet(null, el.dataset.v),
   'w-edit': el => openWallet(el.dataset.id),
   'w-pre': el => { const p = WPRE.find(x => x[0] === el.dataset.v), sh = $('#sheet'); $('#wName').value = el.dataset.v; if (p) { sh.dataset.kind = p[1]; $('#wKind').innerHTML = seg(KINDS, p[1], 'w-kind'); } },
@@ -164,7 +164,7 @@ export const acts = {
   'g-edit': el => openGoal(el.dataset.id),
   'g-dl': el => { const n = +el.dataset.v; $('#gDl').value = n ? addMonthsClamp(today(), n) : ''; },
   'g-save': () => submitGoal(),
-  'g-del': el => { const id = $('#sheet').dataset.edit; arm(el, () => { store.deleteGoal(id); closeSheet(); toast('Target dihapus'); }); }
+  'g-del': el => { const id = $('#sheet').dataset.edit; arm(el, () => { const g = state().goals.find(x => x.id === id), r = store.deleteGoal(id); closeSheet(); toast('Target ' + (g ? g.name + ' ' : '') + 'dihapus' + (r.extra ? ', ' + r.extra + ' catatan tabungan ikut terhapus' : ''), { undo: r.undo, hint: 'Urungkan hapus target' }); }); }
 };
 export const chg = {
   'f-cat': el => { const w = $('#fNewWrap'); w.hidden = el.value !== '__new'; if (!w.hidden) $('#fNewCat').focus(); },

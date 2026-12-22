@@ -267,4 +267,133 @@ t('titik ribuan LCD menempel di angka sebelah kirinya', () => {
   assert.equal((L.lcdSVG(12345678).match(/<rect /g) || []).length, 2);
 });
 
+t('urungkan hapus transaksi mengembalikan anak setoran dan saldo', () => {
+  fresh();
+  const w = S.saveWallet({ name: 'BCA', type: 'Bank', start: 0 });
+  const g = S.saveGoal({ name: 'Darurat', target: 5000000, start: 0, deadline: '' });
+  S.setRules({ incomePct: 10, incomeGoal: g });
+  const ids = S.addTx({ type: 'in', amount: 1000000, wallet: w, cat: 'Gaji', date: '2026-12-01', note: 'Gaji' });
+  const before = JSON.stringify(st().tx);
+  const r = S.deleteTx(ids[0]);
+  assert.equal(r.extra, 1);
+  assert.equal(st().tx.length, 0);
+  r.undo();
+  assert.equal(JSON.stringify(st().tx), before);
+  assert.equal(bal().bal[w], 900000); assert.equal(bal().gs[g], 100000);
+  S.load(); assert.equal(st().tx.length, 2, 'hasil urungkan ikut tersimpan');
+});
+
+t('urungkan hapus target mengembalikan target, setoran, dan aturan', () => {
+  fresh();
+  const w = S.saveWallet({ name: 'BCA', type: 'Bank', start: 1000000 });
+  const g = S.saveGoal({ name: 'Liburan', target: 500000, start: 0, deadline: '' });
+  const g2 = S.saveGoal({ name: 'Motor', target: 900000, start: 0, deadline: '' });
+  S.setRules({ incomePct: 10, incomeGoal: g, roundTo: 5000, roundGoal: g });
+  S.addTx({ type: 'save', dir: 1, amount: 200000, wallet: w, goal: g, date: '2026-12-01' });
+  S.addTx({ type: 'out', amount: 1200, wallet: w, cat: 'Lainnya', date: '2026-12-02' });
+  const goals = JSON.stringify(st().goals), txs = JSON.stringify(st().tx);
+  const r = S.deleteGoal(g);
+  assert.equal(r.extra, 2); // satu setoran dan satu pembulatan
+  r.undo();
+  assert.equal(JSON.stringify(st().goals), goals);
+  assert.equal(JSON.stringify(st().tx), txs);
+  assert.deepEqual([st().rules.incomeGoal, st().rules.roundGoal], [g, g]);
+  // aturan yang sudah diisi lagi sesudah hapus tidak ditimpa
+  const r2 = S.deleteGoal(g);
+  S.setRules({ incomeGoal: g2 });
+  r2.undo();
+  assert.deepEqual([st().rules.incomeGoal, st().rules.roundGoal], [g2, g]);
+});
+
+t('urungkan hapus utang mengembalikan catatan dan pembayaran', () => {
+  fresh();
+  const w = S.saveWallet({ name: 'BCA', type: 'Bank', start: 500000 });
+  const d = S.addDebt({ kind: 'piutang', person: 'Rina', amount: 150000, date: '2026-12-01', due: '', note: '' }, w);
+  S.payDebt(d, { amount: 50000, wallet: w, date: '2026-12-05' });
+  const debts = JSON.stringify(st().debts), txs = JSON.stringify(st().tx);
+  const r = S.deleteDebt(d);
+  assert.equal(r.extra, 1, 'hanya pembayaran yang dihitung, bukan catatan awalnya');
+  assert.equal(bal().bal[w], 500000);
+  r.undo();
+  assert.equal(JSON.stringify(st().debts), debts);
+  assert.equal(JSON.stringify(st().tx), txs);
+  assert.equal(bal().bal[w], 400000);
+});
+
+t('urungkan hapus tagihan berulang', () => {
+  fresh();
+  const w = S.saveWallet({ name: 'BCA', type: 'Bank', start: 0 });
+  const r1 = S.saveRec({ name: 'Wifi', type: 'out', amount: 330000, wallet: w, cat: 'Tagihan', freq: 'monthly', next: '2026-12-25' });
+  S.saveRec({ name: 'Listrik', type: 'out', amount: 100000, wallet: w, cat: 'Tagihan', freq: 'monthly', next: '2026-12-28' });
+  const before = JSON.stringify(st().recurring);
+  const r = S.deleteRec(r1);
+  assert.equal(st().recurring.length, 1); assert.equal(r.extra, 0);
+  r.undo();
+  assert.equal(JSON.stringify(st().recurring), before);
+});
+
+t('urungkan hapus aset', () => {
+  fresh();
+  const a1 = S.saveAsset({ name: 'Emas', type: 'Emas', cost: 1, value: 2, updated: '2026-12-01' });
+  S.saveAsset({ name: 'Motor', type: 'Kendaraan', cost: 3, value: 4, updated: '2026-12-01' });
+  const before = JSON.stringify(st().assets);
+  const r = S.deleteAsset(a1);
+  assert.equal(st().assets.length, 1);
+  r.undo();
+  assert.equal(JSON.stringify(st().assets), before, 'urutan dan isi sama seperti semula');
+});
+
+t('urungkan anggaran dikosongkan', () => {
+  fresh();
+  S.setBudgets({ Belanja: 100000, Hiburan: 50000 });
+  const r = S.setBudgets({});
+  assert.deepEqual(st().budgets, {});
+  r.undo();
+  assert.deepEqual(st().budgets, { Belanja: 100000, Hiburan: 50000 });
+  // anggaran yang diisi lagi sesudahnya tidak ditimpa
+  const r2 = S.setBudgets({});
+  S.setBudgets({ Belanja: 70000 });
+  r2.undo();
+  assert.deepEqual(st().budgets, { Belanja: 70000, Hiburan: 50000 });
+});
+
+t('urungkan tidak menimpa perubahan lain', () => {
+  fresh();
+  const w = S.saveWallet({ name: 'BCA', type: 'Bank', start: 1000000 });
+  const g = S.saveGoal({ name: 'Liburan', target: 500000, start: 0, deadline: '' });
+  S.addTx({ type: 'save', dir: 1, amount: 200000, wallet: w, goal: g, date: '2026-12-01' });
+  const r = S.deleteGoal(g);
+  const [id] = S.addTx({ type: 'out', amount: 30000, wallet: w, cat: 'Lainnya', date: '2026-12-03' });
+  r.undo();
+  assert.ok(st().tx.some(x => x.id === id), 'transaksi baru tetap ada');
+  assert.equal(bal().bal[w], 1000000 - 200000 - 30000);
+  // sesudah beralih ke data contoh, urungkan tidak menyelipkan data lama ke sana
+  const r2 = S.deleteGoal(g);
+  S.enterDemo(D.makeDemo(new Date(2026, 11, 13)));
+  const n = st().goals.length;
+  assert.equal(r2.undo(), false);
+  assert.equal(st().goals.length, n);
+  S.exitDemo();
+  assert.equal(st().goals.length, 0, 'data asli tidak ikut berubah');
+  // sesudah semua data dihapus, urungkan tidak mengisi ulang sebagian
+  const r3 = S.deleteTx(id);
+  S.resetAll();
+  assert.equal(r3.undo(), false);
+  assert.equal(st().tx.length, 0);
+});
+
+t('urungkan dipanggil dua kali tidak menggandakan', () => {
+  fresh();
+  const w = S.saveWallet({ name: 'Tunai', type: 'Tunai', start: 0 });
+  const [id] = S.addTx({ type: 'out', amount: 1000, wallet: w, cat: 'Lainnya', date: '2026-12-01' });
+  const r = S.deleteTx(id);
+  r.undo(); r.undo();
+  assert.equal(st().tx.length, 1);
+  // id yang tidak ada: tidak ada yang terhapus, urungkan tidak berbuat apa-apa
+  const none = S.deleteTx('tidak-ada');
+  assert.equal(none.extra, 0);
+  none.undo();
+  assert.equal(st().tx.length, 1);
+});
+
 console.log(`\n${ok} kelompok uji lulus` + (process.exitCode ? ', ada yang gagal' : ''));
