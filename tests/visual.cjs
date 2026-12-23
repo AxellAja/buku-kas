@@ -22,12 +22,23 @@ fs.mkdirSync(out, { recursive: true });
       await page.waitForTimeout(150);
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if (wide > 0) errs.push(`${name} ${scheme} ${W}: gulir mendatar ${wide}px`);
+      // toast menempel (position:fixed) tidak menambah lebar gulir, jadi tepinya diperiksa sendiri
+      const out2 = await page.evaluate(() => { const t = document.querySelector('#toast.show'); if (!t) return 0; const r = t.getBoundingClientRect(); return Math.max(-r.left, r.right - window.innerWidth, 0); });
+      if (out2 > 0) errs.push(`${name} ${scheme} ${W}: toast keluar layar ${out2}px`);
+      // keterangan di baris dompet tidak boleh terpotong jadi "…"
+      const cut = await page.evaluate(() => [...document.querySelectorAll('button.row[data-act="w-edit"] small')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth).map(e => e.textContent));
+      if (cut.length) errs.push(`${name} ${scheme} ${W}: keterangan dompet terpotong: ${cut.join(' | ')}`);
       await page.screenshot({ path: `${out}/${name}-${scheme}-${W}.png`, fullPage: name.startsWith('full-') });
     };
     await shot('00-welcome');
     await page.click('[data-act="demo"]');
     await page.waitForSelector('.lcd svg');
     await shot('01-home');
+    await page.click('button.row[data-act="w-edit"]:has-text("GoPay")'); await page.waitForSelector('#sheet:not([hidden])'); await shot('01b-sheet-dompet');
+    await page.click('[data-act="w-check"]'); await shot('01c-cocokkan');
+    await page.fill('#rcAmt', '12345'); await shot('01d-cocokkan-selisih');
+    await page.click('[data-act="rc-save"]'); await page.waitForSelector('#sheet', { state: 'hidden' }); await shot('01e-toast-cocokkan');
+    await page.click('[data-act="toast-undo"]'); await page.waitForTimeout(3000);
     await page.fill('#qText', 'kopi susu 18rb pakai gopay');
     await shot('02-home-quick');
     await page.fill('#qText', '');

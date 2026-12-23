@@ -58,7 +58,8 @@ export function txRow(t, s, withDate) {
 
 // ---- isian angka ----
 export const moneyVal = el => parseInt(String((el && el.value) || '').replace(/\D/g, ''), 10) || 0;
-export function moneyFmt(el) { const d = el.value.replace(/\D/g, '').slice(0, 12); el.value = d ? grp(+d) : ''; }
+// Teks yang ditempel bisa memuat sen ("Rp12.345,00"). Sen dibuang supaya nominalnya tidak jadi seratus kali lipat.
+export function moneyFmt(el) { const d = el.value.replace(/,\d{1,2}(?=\D*$)/, '').replace(/\D/g, '').slice(0, 12); el.value = d ? grp(+d) : ''; }
 export const moneyAttr = n => n ? grp(n) : '';
 export const amtField = (id, label, val, sm) => `<label class="field"><span class="lab">${label}</span><div class="amt sunk${sm ? ' sm' : ''}"><i>Rp</i><input id="${id}" data-money inputmode="numeric" autocomplete="off" placeholder="0" value="${moneyAttr(val)}"></div></label>`;
 export function showErr(msg) { const e = $('#fErr'); if (!e) return; e.textContent = msg; e.hidden = false; e.scrollIntoView({ block: 'nearest' }); }

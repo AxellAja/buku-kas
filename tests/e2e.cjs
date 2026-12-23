@@ -276,6 +276,69 @@ const eq = (a, b, m) => ok(a === b, m + (a === b ? '' : `  (dapat: ${JSON.string
     await c2.close();
   }
 
+  // ===== cocokkan saldo (dompet e-wallet, konteks baru) =====
+  {
+    const c3 = await b.newContext({ viewport: { width: 390, height: 844 } });
+    const p3 = await c3.newPage();
+    p3.setDefaultTimeout(4000);
+    p3.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+    p3.on('pageerror', e => errs.push('pageerror: ' + e.message));
+    const txt = async sel => (await p3.locator(sel).innerText()).replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+    const row = 'button.row[data-act="w-edit"]';
+    const bukaCocok = async () => { await p3.click(row); await p3.click('[data-act="w-check"]'); };
+    try {
+      await p3.goto(url);
+      await p3.click('button[data-act="w-new"][data-v="GoPay"]');
+      eq(await p3.locator('[data-act="w-check"]').count(), 0, 'dompet baru belum menawarkan cocokkan saldo');
+      await p3.fill('#wStart', '100000');
+      await p3.click('[data-act="w-save"]');
+      await p3.waitForSelector('#sheet', { state: 'hidden' });
+      await bukaCocok();
+      eq(await txt('#sheet .tb .t'), 'Cocokkan saldo', 'lembar cocokkan saldo terbuka');
+      ok((await txt('#sheet')).includes('Saldo di Buku Kas Rp 100.000'), 'saldo menurut Buku Kas ditampilkan: ' + await txt('#sheet'));
+      eq(await p3.locator('[data-act="rc-open"]').count(), 0, 'di web tidak ada tombol buka aplikasi');
+      await p3.click('[data-act="rc-save"]');
+      eq(await txt('#fErr'), 'Isi saldo di aplikasi.', 'kolom kosong ditolak');
+      // saldo yang disalin dari aplikasi bank: desimal di belakang koma tidak boleh terbaca jadi ratusan kali lipat
+      for (const tempel of ['Rp88.000,00', 'Rp 88.000,-', '88000']) {
+        await p3.fill('#rcAmt', tempel);
+        eq(await p3.inputValue('#rcAmt'), '88.000', 'tempelan "' + tempel + '" terbaca 88.000');
+      }
+      eq(await txt('#rcOut'), 'Selisih Rp 12.000, saldo di aplikasi lebih sedikit', 'selisih langsung dihitung');
+      await p3.fill('#rcAmt', '125000');
+      eq(await txt('#rcOut'), 'Selisih Rp 25.000, saldo di aplikasi lebih banyak', 'selisih lebih banyak');
+      await p3.fill('#rcAmt', '88000');
+      eq(await txt('[data-act="rc-save"]'), 'Catat penyesuaian', 'tombol menyebut yang akan dilakukan');
+      await p3.click('[data-act="rc-save"]');
+      await p3.waitForSelector('#sheet', { state: 'hidden' });
+      ok((await txt('#toast')).includes('Saldo GoPay disesuaikan: −Rp 12.000') && (await txt('#toast')).includes('Urungkan'), 'toast penyesuaian menawarkan Urungkan: ' + await txt('#toast'));
+      ok((await txt(row)).includes('Rp 88.000') && (await txt(row)).includes('Cocok '), 'dompet memuat saldo baru dan tanda cocok: ' + await txt(row));
+      await p3.click('#toast [data-act="toast-undo"]');
+      await p3.waitForTimeout(150);
+      ok((await txt(row)).includes('Rp 100.000') && !(await txt(row)).includes('Cocok '), 'Urungkan membatalkan penyesuaian: ' + await txt(row));
+      // saldo sama: hanya ditandai cocok
+      await bukaCocok();
+      await p3.fill('#rcAmt', '100000');
+      eq(await txt('#rcOut'), 'Cocok, tidak ada selisih', 'saldo sama');
+      eq(await txt('[data-act="rc-save"]'), 'Tandai cocok', 'tombol berubah saat tidak ada selisih');
+      await p3.click('[data-act="rc-save"]');
+      await p3.waitForSelector('#sheet', { state: 'hidden' });
+      eq(await txt('#toast'), 'Saldo GoPay sudah cocok', 'toast saldo cocok tanpa Urungkan');
+      ok((await txt(row)).includes('Cocok '), 'tanggal cocok tampil di dompet');
+      eq(await p3.locator('#view button.row[data-act="tx-edit"]').count(), 0, 'tidak ada transaksi penyesuaian bila cocok');
+      // saldo kosong (0) sah; angka disembunyikan tidak bocor
+      await p3.evaluate(() => { const k = 'bukukas.v2', d = JSON.parse(localStorage.getItem(k)); d.settings.hide = true; localStorage.setItem(k, JSON.stringify(d)); });
+      await p3.reload();
+      await bukaCocok();
+      await p3.fill('#rcAmt', '0');
+      eq(await txt('#rcOut'), 'Selisih Rp ••••••, saldo di aplikasi lebih sedikit', 'saldo 0 sah dan selisih disamarkan');
+      await p3.click('[data-act="rc-save"]');
+      await p3.waitForSelector('#sheet', { state: 'hidden' });
+      ok(!/\d{3}/.test(await txt('#toast')), 'toast tidak membocorkan nominal saat angka disembunyikan: ' + await txt('#toast'));
+    } catch (e) { ok(false, 'alur cocokkan saldo: ' + e.message.split('\n')[0]); }
+    await c3.close();
+  }
+
   await ctx.setOffline(false);
   ok(errs.length === 0, 'tidak ada galat JavaScript' + (errs.length ? ':\n' + errs.join('\n') : ''));
   await b.close(); await s.close();

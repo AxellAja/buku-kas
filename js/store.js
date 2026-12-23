@@ -175,6 +175,18 @@ export function saveWallet(w) {
 }
 export const walletUsage = id => S.tx.filter(t => t.wallet === id || t.toWallet === id).length + S.recurring.filter(r => r.wallet === id).length;
 export function deleteWallet(id) { commit(s => { s.wallets = s.wallets.filter(w => w.id !== id); }); }
+// Hasil mencocokkan saldo: catat selisihnya (kalau ada) dan tandai dompet cocok. Urungkan membalik keduanya sekaligus.
+export function applyReconcile(id, diff) {
+  const w = S.wallets.find(x => x.id === id);
+  if (!w) return null;
+  const before = w.checked, tx = addAdjustment(id, diff);
+  markChecked(id);
+  return { tx, undo: undoFn(s => {
+    s.tx = s.tx.filter(t => t.id !== tx);
+    const x = s.wallets.find(y => y.id === id); if (!x) return;
+    if (before) x.checked = before; else delete x.checked;
+  }) };
+}
 // Tanggal terakhir saldo dompet dipastikan cocok. date kosong menghapus tandanya.
 export function markChecked(id, date = today()) {
   commit(s => { const w = s.wallets.find(x => x.id === id); if (!w) return; if (date) w.checked = date; else delete w.checked; });

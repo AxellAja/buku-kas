@@ -492,4 +492,27 @@ t('daftar aplikasi punya nama paket Android yang sah dan tidak ganda', () => {
   for (const a of A.APPS) assert.ok(a.name && a.words.length && (a.kind === 'E-wallet' || a.kind === 'Bank'), a.id);
 });
 
+t('hasil cocokkan saldo bisa diurungkan sekaligus', () => {
+  fresh();
+  const w = dompet('GoPay', 'E-wallet', 100000);
+  S.markChecked(w, '2026-12-01');
+  const r = S.applyReconcile(w, -12000);
+  assert.equal(bal().bal[w], 88000);
+  assert.equal(st().wallets[0].checked, U.today());
+  assert.equal(r.undo(), true);
+  assert.equal(bal().bal[w], 100000);
+  assert.equal(st().tx.length, 0);
+  assert.equal(st().wallets[0].checked, '2026-12-01', 'tanda cocok lama dikembalikan');
+  // selisih nol: hanya menandai
+  assert.equal(S.applyReconcile(w, 0).tx, '');
+  assert.equal(st().tx.length, 0);
+  assert.equal(st().wallets[0].checked, U.today());
+  // sesudah semua data dihapus, urungkan tidak berbuat apa-apa
+  const r2 = S.applyReconcile(w, 500);
+  S.resetAll();
+  assert.equal(r2.undo(), false);
+  assert.equal(S.applyReconcile('tidak-ada', 500), null);
+  assert.equal(st().tx.length, 0);
+});
+
 console.log(`\n${ok} kelompok uji lulus` + (process.exitCode ? ', ada yang gagal' : ''));

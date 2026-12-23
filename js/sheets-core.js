@@ -1,7 +1,8 @@
 // Formulir inti: transaksi, dompet, target tabungan.
-import { $, esc, today, rp, addMonthsClamp } from './util.js';
+import { $, esc, today, rp, addMonthsClamp, dshort } from './util.js';
 import * as store from './store.js';
 import { balances } from './calc.js';
+import { reconcile } from './reconcile.js';
 import { openSheet, closeSheet, toast, arm, moneyVal, showErr, walletOptions, defaultWallet, seg, amtField, autoFocus } from './ui.js';
 import { openDebtDetail } from './sheets-plan.js';
 
@@ -93,7 +94,10 @@ const KINDS = [['Tunai', 'Tunai'], ['Bank', 'Bank'], ['E-wallet', 'E-wallet']];
 export function openWallet(id, preset) {
   const s = state(), w = id ? s.wallets.find(x => x.id === id) : null;
   const kind = w ? (w.type || 'Tunai') : ((WPRE.find(p => p[0] === preset) || [0, 'Tunai'])[1]);
+  const saldo = w ? (balances(s).bal[w.id] || 0) : 0;
   const sh = openSheet(w ? 'Ubah dompet' : 'Tambah dompet', `
+    ${w ? `<div class="kv"><span>Saldo sekarang${w.checked ? `<br><small class="dim">Dicocokkan ${esc(dshort(w.checked))}</small>` : ''}</span><span class="num${saldo < 0 ? ' out-c' : ''}">${rp(saldo)}</span></div>
+    <div class="actions" style="margin:6px 0 14px"><button type="button" class="btn" data-act="w-check">Cocokkan saldo</button></div>` : ''}
     ${w ? '' : `<div class="field"><span class="lab">Pilih cepat</span><div class="chips">${WPRE.map(p => `<button type="button" class="btn sm" data-act="w-pre" data-v="${p[0]}">${p[0]}</button>`).join('')}</div></div>`}
     <label class="field"><span class="lab">Nama dompet</span><input id="wName" type="text" maxlength="24" autocomplete="off" placeholder="Misalnya BCA utama" value="${esc(w ? w.name : (preset || ''))}"></label>
     <div class="field"><span class="lab">Jenis</span><div id="wKind">${seg(KINDS, kind, 'w-kind')}</div></div>
@@ -118,6 +122,49 @@ function deleteWallet(el) {
   const id = $('#sheet').dataset.edit, n = store.walletUsage(id);
   if (n) return showErr('Dompet ini dipakai di ' + n + ' transaksi atau tagihan. Hapus atau pindahkan dulu.');
   arm(el, () => { store.deleteWallet(id); closeSheet(); toast('Dompet dihapus'); });
+}
+
+// ---------- cocokkan saldo ----------
+const isCash = w => (w.type || 'Tunai') === 'Tunai';
+const HOW = {
+  Tunai: 'Hitung uang tunaimu, lalu ketik jumlahnya di bawah.',
+  Bank: 'Lihat saldo di aplikasi bank atau buku tabunganmu, lalu ketik angkanya di bawah.',
+  'E-wallet': 'Lihat saldo di aplikasinya, lalu ketik angkanya di bawah.'
+};
+// Membandingkan saldo asli (dilihat di aplikasi e-wallet atau bank) dengan saldo menurut Buku Kas. actual = isian awal.
+export function openReconcile(id, actual) {
+  const s = state(), w = s.wallets.find(x => x.id === id);
+  if (!w) return;
+  const cash = isCash(w);
+  const sh = openSheet('Cocokkan saldo', `
+    <div class="kv"><span>Dompet</span><span>${esc(w.name)}</span></div>
+    <div class="kv"><span>Saldo di Buku Kas</span><span class="num">${rp(balances(s).bal[w.id] || 0)}</span></div>
+    <p class="hint" style="margin:10px 0">${HOW[w.type] || HOW.Tunai}</p>
+    ${amtField('rcAmt', cash ? 'Uang yang ada' : 'Saldo di aplikasi', actual)}
+    <div aria-live="polite"><p class="note" id="rcOut" hidden></p></div>
+    <p class="err" id="fErr" role="alert" hidden></p>
+    <div class="actions"><button type="button" class="btn def" data-act="rc-save">Catat penyesuaian</button></div>
+    <p class="hint" style="margin-top:8px">Selisih dicatat sebagai transaksi Penyesuaian dan bisa diurungkan.</p>`);
+  sh.dataset.edit = w.id;
+  if (actual === undefined) autoFocus('rcAmt'); else showDiff();
+}
+function showDiff() {
+  const s = state(), w = s.wallets.find(x => x.id === $('#sheet').dataset.edit), out = $('#rcOut');
+  if (!w || !out) return;
+  const typed = $('#rcAmt').value.trim(), diff = typed ? reconcile(s, w.id, moneyVal($('#rcAmt'))).diff : 0;
+  out.hidden = !typed;
+  out.textContent = !typed ? '' : !diff ? 'Cocok, tidak ada selisih'
+    : 'Selisih ' + rp(Math.abs(diff)) + ', ' + (isCash(w) ? 'uang yang ada' : 'saldo di aplikasi') + (diff > 0 ? ' lebih banyak' : ' lebih sedikit');
+  $('#sheet [data-act="rc-save"]').textContent = typed && !diff ? 'Tandai cocok' : 'Catat penyesuaian';
+}
+function submitReconcile() {
+  const s = state(), w = s.wallets.find(x => x.id === $('#sheet').dataset.edit);
+  if (!w) return;
+  if (!$('#rcAmt').value.trim()) return showErr(isCash(w) ? 'Isi jumlah uang yang ada.' : 'Isi saldo di aplikasi.');
+  const { diff } = reconcile(s, w.id, moneyVal($('#rcAmt'))), name = w.name, r = store.applyReconcile(w.id, diff);
+  closeSheet();
+  if (!diff) { toast('Saldo ' + name + ' sudah cocok'); return; }
+  toast('Saldo ' + name + ' disesuaikan: ' + (diff > 0 ? '+' : '−') + rp(Math.abs(diff)), { undo: r.undo, hint: 'Urungkan penyesuaian saldo' });
 }
 
 // ---------- target tabungan ----------
@@ -160,12 +207,15 @@ export const acts = {
   'w-kind': el => { $('#sheet').dataset.kind = el.dataset.v; $('#wKind').innerHTML = seg(KINDS, el.dataset.v, 'w-kind'); },
   'w-save': () => submitWallet(),
   'w-del': el => deleteWallet(el),
+  'w-check': () => openReconcile($('#sheet').dataset.edit),
+  'rc-save': () => submitReconcile(),
   'g-new': el => openGoal(null, el.dataset.v),
   'g-edit': el => openGoal(el.dataset.id),
   'g-dl': el => { const n = +el.dataset.v; $('#gDl').value = n ? addMonthsClamp(today(), n) : ''; },
   'g-save': () => submitGoal(),
   'g-del': el => { const id = $('#sheet').dataset.edit; arm(el, () => { const g = state().goals.find(x => x.id === id), r = store.deleteGoal(id); closeSheet(); toast('Target ' + (g ? g.name + ' ' : '') + 'dihapus' + (r.extra ? ', ' + r.extra + ' catatan tabungan ikut terhapus' : ''), { undo: r.undo, hint: 'Urungkan hapus target' }); }); }
 };
+export const inp = { rcAmt: () => showDiff() };
 export const chg = {
   'f-cat': el => { const w = $('#fNewWrap'); w.hidden = el.value !== '__new'; if (!w.hidden) $('#fNewCat').focus(); },
   'f-from': () => { if ($('#sheet').dataset.type === 'transfer') $('#fDyn').innerHTML = dynHTML('transfer', collect()); }

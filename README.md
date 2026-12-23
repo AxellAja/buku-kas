@@ -9,6 +9,7 @@ Ada dua tema retro: **Klasik** (abu-abu perak, teal, dan bilah judul biru ala Wi
 ## Fitur
 
 - **Dompet**: tunai, rekening bank, e-wallet. Saldo total dan kekayaan bersih terlihat di Beranda.
+- **Cocokkan saldo**: ketuk dompet, pilih **Cocokkan saldo**, lalu ketik angka yang tampil di aplikasi bank atau e-wallet (atau jumlah uang tunai yang kamu hitung). Selisihnya dicatat sebagai pemasukan atau pengeluaran berkategori **Penyesuaian**, ikut masuk laporan, dan bisa diurungkan. Dompet di Beranda menampilkan tanggal terakhir dicocokkan, misalnya *Cocok 23 Des*.
 - **Catat cepat**: ketik seperti ngobrol, kategori dan tanggal dikenali otomatis.
   - `makan siang 25rb`
   - `gaji +7,5jt`
