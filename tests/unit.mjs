@@ -10,6 +10,8 @@ const S = await import('../js/store.js');
 const D = await import('../js/demo.js');
 const L = await import('../js/lcd.js');
 const IO = await import('../js/io.js');
+const A = await import('../js/apps.js');
+const R = await import('../js/reconcile.js');
 
 let ok = 0;
 const t = (name, fn) => { try { fn(); ok++; console.log('ok   ' + name); } catch (e) { console.error('GAGAL ' + name + '\n     ' + e.message); process.exitCode = 1; } };
@@ -405,6 +407,89 @@ t('urungkan dibatalkan kalau data diganti dari tab lain', () => {
   S.reloadFromStorage();
   assert.equal(r.undo(), false, 'urungkan tidak boleh berbuat apa-apa');
   assert.equal(st().tx.length, 0, 'catatan lama tidak diselipkan ke data baru');
+});
+
+const dompet = (name, type, start = 0) => S.saveWallet({ name, type, start });
+
+t('cocokkan saldo: selisih lebih, kurang, dan sama', () => {
+  fresh();
+  const w = dompet('GoPay', 'E-wallet', 100000);
+  S.addTx({ type: 'out', amount: 25000, wallet: w, cat: 'Makan & minum', date: '2026-12-01' });
+  assert.deepEqual(R.reconcile(st(), w, 100000), { book: 75000, actual: 100000, diff: 25000 });
+  assert.deepEqual(R.reconcile(st(), w, 60000), { book: 75000, actual: 60000, diff: -15000 });
+  assert.equal(R.reconcile(st(), w, 75000).diff, 0);
+});
+
+t('penyesuaian saldo menyamakan saldo tanpa nabung otomatis', () => {
+  fresh();
+  const w = dompet('DANA', 'E-wallet', 50000);
+  const g = S.saveGoal({ name: 'Darurat', target: 1000000, start: 0, deadline: '' });
+  S.setRules({ incomePct: 10, incomeGoal: g, roundTo: 10000, roundGoal: g });
+  const up = S.addAdjustment(w, 12345, '2026-12-05');
+  const t1 = st().tx.find(x => x.id === up);
+  assert.deepEqual([t1.type, t1.amount, t1.cat, t1.note, t1.adj, t1.date], ['in', 12345, 'Penyesuaian', 'Penyesuaian saldo', true, '2026-12-05']);
+  assert.equal(st().tx.length, 1, 'tidak ada setoran otomatis');
+  assert.equal(bal().bal[w], 62345);
+  const down = S.addAdjustment(w, -2345);
+  const t2 = st().tx.find(x => x.id === down);
+  assert.deepEqual([t2.type, t2.amount, t2.date], ['out', 2345, U.today()]);
+  assert.equal(st().tx.length, 2, 'pembulatan otomatis juga tidak jalan');
+  assert.equal(bal().bal[w], 60000);
+  assert.equal(bal().gs[g], 0);
+  // selisih nol tidak mencatat apa pun
+  assert.equal(S.addAdjustment(w, 0), '');
+  assert.equal(st().tx.length, 2);
+});
+
+t('penyesuaian tetap bertanda sesudah diubah dan tidak dibaca sebagai kebiasaan', () => {
+  fresh();
+  const w = dompet('BCA', 'Bank', 1000000);
+  const ids = [1, 2, 3].map(d => S.addAdjustment(w, -50000, '2026-12-0' + d));
+  const m = C.monthStats(st(), '2026-12');
+  assert.equal(m.out, 150000, 'uangnya tetap masuk total keluar');
+  assert.equal(m.cats.Penyesuaian, 150000);
+  assert.equal(Object.keys(m.notes).length, 0, 'bukan kebiasaan belanja');
+  assert.equal(m.wd.reduce((a, b) => a + b, 0), 0, 'bukan pola hari');
+  S.replaceTx(ids[0], { type: 'out', amount: 40000, wallet: w, cat: 'Penyesuaian', date: '2026-12-01', note: 'Penyesuaian saldo' });
+  assert.equal(st().tx.find(x => x.id === ids[0]).adj, true);
+});
+
+t('tandai cocok menyimpan tanggal di dompet', () => {
+  fresh();
+  const w = dompet('OVO', 'E-wallet');
+  S.markChecked(w, '2026-12-20');
+  S.saveWallet({ id: w, name: 'OVO baru', type: 'E-wallet', start: 0 });
+  assert.equal(st().wallets[0].checked, '2026-12-20', 'bertahan saat dompet diubah');
+  S.markChecked(w);
+  assert.equal(st().wallets[0].checked, U.today());
+  S.markChecked(w, '');
+  assert.equal('checked' in st().wallets[0], false, 'kosong = hapus tanda');
+  S.load();
+  assert.equal('checked' in st().wallets[0], false);
+});
+
+t('aplikasi untuk tiap dompet', () => {
+  const ids = (name, type) => A.appsFor({ name, type }).map(a => a.id);
+  assert.deepEqual(ids('GoPay', 'E-wallet'), ['gopay']);
+  assert.deepEqual(ids('BCA utama', 'Bank'), ['bca']);
+  assert.deepEqual(ids('Shopee Pay', 'E-wallet'), ['shopeepay']);
+  assert.deepEqual(ids('BRImo', 'Bank'), ['bri']);
+  assert.deepEqual(ids('Mandiri gajian', 'Bank'), ['mandiri']);
+  assert.deepEqual(ids('DANA', 'E-wallet'), ['dana']);
+  // "Dana darurat" di bank bukan aplikasi DANA; tawarkan semua aplikasi bank
+  assert.deepEqual(ids('Dana darurat', 'Bank'), ['jago', 'bca', 'mandiri', 'bri', 'bni']);
+  assert.deepEqual(ids('Brio', 'Bank'), ['jago', 'bca', 'mandiri', 'bri', 'bni']);
+  assert.deepEqual(ids('Dompet X', 'E-wallet'), ['gopay', 'dana', 'ovo', 'shopeepay', 'linkaja']);
+  assert.deepEqual(ids('Dompet saku', 'Tunai'), []);
+  assert.deepEqual(ids('GoPay', 'Tunai'), ['gopay'], 'nama cocok walau jenisnya belum dipilih');
+});
+
+t('daftar aplikasi punya nama paket Android yang sah dan tidak ganda', () => {
+  assert.equal(A.APPS.length, 10);
+  const all = A.APPS.flatMap(a => a.pkgs);
+  assert.equal(new Set(all).size, all.length);
+  for (const p of all) assert.match(p, /^[a-z][a-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/);
+  for (const a of A.APPS) assert.ok(a.name && a.words.length && (a.kind === 'E-wallet' || a.kind === 'Bank'), a.id);
 });
 
 console.log(`\n${ok} kelompok uji lulus` + (process.exitCode ? ', ada yang gagal' : ''));

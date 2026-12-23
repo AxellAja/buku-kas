@@ -140,7 +140,7 @@ export function replaceTx(id, next) {
   commit(s => {
     const i = s.tx.findIndex(t => t.id === id); if (i < 0) return;
     const old = s.tx[i], keep = { id: old.id, ts: old.ts };
-    ['parent', 'auto', 'rec', 'due', 'split'].forEach(k => { if (old[k] !== undefined) keep[k] = old[k]; });
+    ['parent', 'auto', 'rec', 'due', 'split', 'adj'].forEach(k => { if (old[k] !== undefined) keep[k] = old[k]; });
     const hadKids = s.tx.some(x => x.parent === id);
     const t = Object.assign({}, next, keep);
     s.tx[i] = t;
@@ -156,6 +156,12 @@ export function deleteTx(id) {
   return { extra: taken.filter(([, t]) => t.id !== id).length, undo: undoFn(s => putBack(s.tx, taken)) };
 }
 export const childrenOf = id => S.tx.filter(t => t.parent === id);
+// Menutup selisih sesudah saldo dicocokkan dengan aplikasi aslinya. Bukan pemasukan atau belanja baru,
+// jadi tidak memicu nabung otomatis.
+export function addAdjustment(wallet, diff, date) {
+  if (!diff) return '';
+  return addTx({ type: diff > 0 ? 'in' : 'out', amount: Math.abs(diff), wallet, cat: 'Penyesuaian', note: 'Penyesuaian saldo', adj: true, date: date || today() }, { pct: false, round: false })[0];
+}
 
 // ---- dompet dan target ----
 export function saveWallet(w) {
@@ -169,6 +175,10 @@ export function saveWallet(w) {
 }
 export const walletUsage = id => S.tx.filter(t => t.wallet === id || t.toWallet === id).length + S.recurring.filter(r => r.wallet === id).length;
 export function deleteWallet(id) { commit(s => { s.wallets = s.wallets.filter(w => w.id !== id); }); }
+// Tanggal terakhir saldo dompet dipastikan cocok. date kosong menghapus tandanya.
+export function markChecked(id, date = today()) {
+  commit(s => { const w = s.wallets.find(x => x.id === id); if (!w) return; if (date) w.checked = date; else delete w.checked; });
+}
 export function saveGoal(g) {
   let id = g.id;
   commit(s => {

@@ -52,8 +52,9 @@ export function monthStats(s, ym, ver) {
       r.out += a;
       const c = t.cat || 'Lainnya'; r.cats[c] = (r.cats[c] || 0) + a;
       r.days[t.date] = (r.days[t.date] || 0) + a;
-      r.wd[parseISO(t.date).getDay()] += a;
-      const nk = String(t.note || '').trim().toLowerCase();
+      // Penyesuaian saldo dicatat di hari mencocokkan, bukan hari belanjanya: jangan dibaca sebagai kebiasaan.
+      if (!t.adj) r.wd[parseISO(t.date).getDay()] += a;
+      const nk = t.adj ? '' : String(t.note || '').trim().toLowerCase();
       if (nk) { const e = r.notes[nk] || (r.notes[nk] = { label: String(t.note).trim(), n: 0, sum: 0 }); e.n++; e.sum += a; }
       if (!r.biggest || a > r.biggest.amount) r.biggest = t;
     } else if (t.type === 'save') r.save += a * (t.dir === -1 ? -1 : 1);
