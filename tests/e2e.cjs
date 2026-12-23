@@ -300,10 +300,15 @@ const eq = (a, b, m) => ok(a === b, m + (a === b ? '' : `  (dapat: ${JSON.string
       await p3.click('[data-act="rc-save"]');
       eq(await txt('#fErr'), 'Isi saldo di aplikasi.', 'kolom kosong ditolak');
       // saldo yang disalin dari aplikasi bank: desimal di belakang koma tidak boleh terbaca jadi ratusan kali lipat
-      for (const tempel of ['Rp88.000,00', 'Rp 88.000,-', '88000']) {
+      for (const tempel of ['Rp88.000,00', 'Rp 88.000,-', 'Rp 88,000.00', '88000']) {
         await p3.fill('#rcAmt', tempel);
         eq(await p3.inputValue('#rcAmt'), '88.000', 'tempelan "' + tempel + '" terbaca 88.000');
       }
+      await p3.fill('#rcAmt', 'IDR 1,234,567.00');
+      eq(await p3.inputValue('#rcAmt'), '1.234.567', 'tempelan format 1,234,567.00');
+      await p3.fill('#rcAmt', '12.34');
+      eq(await p3.inputValue('#rcAmt'), '1.234', 'menghapus satu angka dari 12.345 tidak memangkas jadi 12');
+      await p3.fill('#rcAmt', '88000');
       eq(await txt('#rcOut'), 'Selisih Rp 12.000, saldo di aplikasi lebih sedikit', 'selisih langsung dihitung');
       await p3.fill('#rcAmt', '125000');
       eq(await txt('#rcOut'), 'Selisih Rp 25.000, saldo di aplikasi lebih banyak', 'selisih lebih banyak');

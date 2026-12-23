@@ -44,17 +44,18 @@ export function monthIndex(s, ver) {
 }
 export function monthStats(s, ym, ver) {
   const list = monthIndex(s, ver).get(ym) || [];
-  const r = { in: 0, out: 0, save: 0, cats: {}, incats: {}, days: {}, notes: {}, wd: [0, 0, 0, 0, 0, 0, 0], n: list.length, biggest: null };
+  const r = { in: 0, out: 0, adjOut: 0, save: 0, cats: {}, incats: {}, days: {}, notes: {}, wd: [0, 0, 0, 0, 0, 0, 0], n: list.length, biggest: null };
   for (const t of list) {
     const a = +t.amount || 0;
     if (t.type === 'in') { r.in += a; const c = t.cat || 'Lainnya'; r.incats[c] = (r.incats[c] || 0) + a; }
     else if (t.type === 'out') {
       r.out += a;
       const c = t.cat || 'Lainnya'; r.cats[c] = (r.cats[c] || 0) + a;
+      // Penyesuaian saldo dicatat di hari mencocokkan, bukan hari belanjanya: ikut total dan kategori saja.
+      if (t.adj) { r.adjOut += a; continue; }
       r.days[t.date] = (r.days[t.date] || 0) + a;
-      // Penyesuaian saldo dicatat di hari mencocokkan, bukan hari belanjanya: jangan dibaca sebagai kebiasaan.
-      if (!t.adj) r.wd[parseISO(t.date).getDay()] += a;
-      const nk = t.adj ? '' : String(t.note || '').trim().toLowerCase();
+      r.wd[parseISO(t.date).getDay()] += a;
+      const nk = String(t.note || '').trim().toLowerCase();
       if (nk) { const e = r.notes[nk] || (r.notes[nk] = { label: String(t.note).trim(), n: 0, sum: 0 }); e.n++; e.sum += a; }
       if (!r.biggest || a > r.biggest.amount) r.biggest = t;
     } else if (t.type === 'save') r.save += a * (t.dir === -1 ? -1 : 1);
@@ -134,10 +135,11 @@ export function insights(s, ym, ver, td = today()) {
     const rate = Math.round((st.in - st.out) / st.in * 100);
     out.push(rate >= 0 ? 'Kamu menyisakan <b>' + rate + '%</b> dari pemasukan bulan ini.' : 'Pengeluaran <b>melebihi pemasukan</b> sebesar ' + rp(st.out - st.in) + '.');
   }
-  if (st.out > 0) {
-    const day = cur ? Number(td.slice(8)) : daysInYM(ym);
-    out.push('Rata-rata keluar <b>' + rp(Math.round(st.out / day)) + '</b> per hari.');
-    if (cur && day >= 5 && day < daysInYM(ym)) out.push('Kalau pola ini berlanjut, total bulan ini sekitar <b>' + rp(Math.round(st.out / day * daysInYM(ym) / 1000) * 1000) + '</b>.');
+  if (st.out > st.adjOut) {
+    // penyesuaian terjadi sekali, jadi tidak ikut dirata-rata dan diteruskan ke sisa bulan
+    const day = cur ? Number(td.slice(8)) : daysInYM(ym), harian = (st.out - st.adjOut) / day;
+    out.push('Rata-rata keluar <b>' + rp(Math.round(harian)) + '</b> per hari.');
+    if (cur && day >= 5 && day < daysInYM(ym)) out.push('Kalau pola ini berlanjut, total bulan ini sekitar <b>' + rp(Math.round((st.adjOut + harian * daysInYM(ym)) / 1000) * 1000) + '</b>.');
   }
   const spendDays = Object.keys(st.days).length;
   if (spendDays >= 8) { const mx = st.wd.indexOf(Math.max(...st.wd)); if (st.wd[mx] > 0) out.push('Hari paling boros: <b>' + DAYF[mx] + '</b> (' + rp(st.wd[mx]) + ' dalam sebulan).'); }

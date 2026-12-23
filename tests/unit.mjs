@@ -454,6 +454,29 @@ t('penyesuaian tetap bertanda sesudah diubah dan tidak dibaca sebagai kebiasaan'
   assert.equal(st().tx.find(x => x.id === ids[0]).adj, true);
 });
 
+t('penyesuaian bukan belanja hari itu: grafik harian, terbesar, rata-rata, dan perkiraan', () => {
+  fresh();
+  const w = dompet('BCA', 'Bank', 5000000);
+  S.addTx({ type: 'out', amount: 100000, wallet: w, cat: 'Makan & minum', date: '2026-12-02', note: 'Makan' }, { pct: false, round: false });
+  S.addAdjustment(w, -900000, '2026-12-10');
+  const m = C.monthStats(st(), '2026-12');
+  assert.equal(m.out, 1000000, 'uangnya tetap masuk total keluar');
+  assert.equal(m.days['2026-12-10'], undefined, 'tidak muncul sebagai belanja hari itu');
+  assert.equal(C.dailySeries(st(), '2026-12')[9], 0);
+  assert.equal(m.biggest.amount, 100000, 'penyesuaian bukan pengeluaran terbesar');
+  const teks = C.insights(st(), '2026-12', undefined, '2026-12-10').join(' | ').replace(/\u00a0/g, ' ');
+  assert.ok(teks.includes('Rata-rata keluar <b>Rp 10.000</b>'), teks);
+  assert.ok(teks.includes('sekitar <b>Rp 1.210.000</b>'), 'penyesuaian ditambah sekali, tidak diteruskan: ' + teks);
+});
+
+t('bulan yang isinya hanya penyesuaian tidak menyebut rata-rata', () => {
+  fresh();
+  const w = dompet('BCA', 'Bank', 500000);
+  S.addAdjustment(w, -200000, '2026-12-05');
+  const teks = C.insights(st(), '2026-12', undefined, '2026-12-05').join(' | ');
+  assert.ok(!teks.includes('Rata-rata'), teks);
+});
+
 t('tandai cocok menyimpan tanggal di dompet', () => {
   fresh();
   const w = dompet('OVO', 'E-wallet');
