@@ -56,7 +56,8 @@ export function load() {
   } else S = blank();
   normalize(); ver++;
 }
-export function reloadFromStorage() { if (!demoOn) { load(); emit(); } }
+// Data bisa sudah diganti tab lain (dipulihkan atau dihapus semua): urungkan yang tertunda ikut dibatalkan.
+export function reloadFromStorage() { if (!demoOn) { load(); epoch++; emit(); } }
 export function enterDemo(obj) { if (!demoOn) realKeep = S; S = migrate(obj); demoOn = true; epoch++; normalize(); ver++; emit(); }
 export function exitDemo() { if (!demoOn) return; S = realKeep; realKeep = null; demoOn = false; epoch++; normalize(); ver++; emit(); }
 

@@ -396,4 +396,15 @@ t('urungkan dipanggil dua kali tidak menggandakan', () => {
   assert.equal(st().tx.length, 1);
 });
 
+t('urungkan dibatalkan kalau data diganti dari tab lain', () => {
+  fresh();
+  const w = S.saveWallet({ name: 'Tunai', type: 'Tunai', start: 0 });
+  const [id] = S.addTx({ type: 'out', amount: 1000, wallet: w, cat: 'Lainnya', date: '2026-12-01' });
+  const r = S.deleteTx(id);
+  mem.delete(S.KEY); // tab lain menghapus semua data
+  S.reloadFromStorage();
+  assert.equal(r.undo(), false, 'urungkan tidak boleh berbuat apa-apa');
+  assert.equal(st().tx.length, 0, 'catatan lama tidak diselipkan ke data baru');
+});
+
 console.log(`\n${ok} kelompok uji lulus` + (process.exitCode ? ', ada yang gagal' : ''));
