@@ -7,6 +7,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { prepare, shellFiles } from '../native/prepare.mjs';
 import { patchAndroid } from '../native/patch-android.mjs';
+import { APPS } from '../js/apps.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 let ok = 0;
@@ -25,7 +26,10 @@ function fakeAndroid(compileSdk = 35) {
   w(join(res, 'mipmap-xxxhdpi/ic_launcher.webp'), 'lama');
   w(join(res, 'mipmap-xxxhdpi/ic_launcher_foreground.png'), 'lama');
   w(join(res, 'mipmap-anydpi-v26/ic_launcher.xml'), '<adaptive-icon/>');
-  return { a, res };
+  w(join(a, 'app/src/main/AndroidManifest.xml'), `<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n\n    <application\n        android:allowBackup="true"\n        android:icon="@mipmap/ic_launcher"\n        android:theme="@style/AppTheme">\n\n        <activity\n            android:name=".MainActivity"\n            android:exported="true">\n        </activity>\n    </application>\n\n    <!-- Permissions -->\n\n    <uses-permission android:name="android.permission.INTERNET" />\n</manifest>\n`);
+  const java = join(a, 'app/src/main/java/com/axellaja/bukukas');
+  w(join(java, 'MainActivity.java'), 'package com.axellaja.bukukas;\n\nimport com.getcapacitor.BridgeActivity;\n\npublic class MainActivity extends BridgeActivity {}\n');
+  return { a, res, java, manifest: join(a, 'app/src/main/AndroidManifest.xml') };
 }
 const opts = { versionCode: 42, versionName: '1.2.3', iconsDir: join(root, 'native/icons') };
 
@@ -41,7 +45,7 @@ t('prepare menyalin persis berkas di SHELL sw.js dan tidak membawa tes atau alat
 t('patch: nomor versi, lint, tema, warna, dan ikon', () => {
   const { a, res } = fakeAndroid();
   const done = patchAndroid(a, opts);
-  assert.deepEqual(done, ['versi', 'lint', 'tema', 'warna', 'ikon']);
+  assert.deepEqual(done, ['versi', 'lint', 'tema', 'warna', 'ikon', 'plugin', 'queries']);
   const g = rd(join(a, 'app/build.gradle'));
   assert.match(g, /versionCode 42\b/); assert.match(g, /versionName "1\.2\.3"/);
   assert.match(g, /lint \{\s+checkReleaseBuilds false\s+abortOnError false\s+\}/);
@@ -80,6 +84,31 @@ t('patch: berkas bawaan yang tidak dikenali dilewati tanpa galat', () => {
   assert.deepEqual(patchAndroid(a, { versionCode: 1, versionName: '1.0.0' }), []);
   w(join(a, 'app/src/main/res/values/styles.xml'), '<resources><style name="Lain" parent="X"></style></resources>');
   assert.deepEqual(patchAndroid(a, { versionCode: 1, versionName: '1.0.0' }), []);
+});
+
+const seimbang = s => count(s, /\{/g) === count(s, /\}/g) && count(s, /\(/g) === count(s, /\)/g);
+
+t('patch: plugin Buku Kas disalin dan didaftarkan sebelum aplikasi dimulai', () => {
+  const { a, java } = fakeAndroid();
+  patchAndroid(a, opts);
+  const appId = JSON.parse(rd(join(root, 'native/capacitor.config.json'))).appId;
+  const plugin = rd(join(java, 'BukuKasPlugin.java')), main = rd(join(java, 'MainActivity.java'));
+  assert.ok(plugin.includes('package ' + appId + ';') && main.includes('package ' + appId + ';'), 'nama paket harus sama dengan appId');
+  assert.match(plugin, /@CapacitorPlugin\(name = "BukuKas"\)/);
+  assert.match(plugin, /@PluginMethod\s+public void openApp\(PluginCall call\)/);
+  const daftar = main.indexOf('registerPlugin(BukuKasPlugin.class);'), mulai = main.indexOf('super.onCreate(');
+  assert.ok(daftar > 0 && mulai > daftar, 'registerPlugin harus sebelum super.onCreate');
+  assert.ok(seimbang(plugin) && seimbang(main), 'kurung Java tidak seimbang');
+});
+
+t('patch: semua aplikasi uang didaftarkan di <queries> supaya terlihat di Android 11 ke atas', () => {
+  const { a, manifest } = fakeAndroid();
+  patchAndroid(a, opts); patchAndroid(a, opts);
+  const m = rd(manifest);
+  assert.equal(count(m, /<queries>/g), 1); assert.equal(count(m, /<\/queries>/g), 1);
+  const blok = /<queries>[\s\S]*<\/queries>/.exec(m)[0];
+  for (const pkg of APPS.flatMap(x => x.pkgs)) assert.equal(count(blok, new RegExp('<package android:name="' + pkg.replace(/\./g, '\\.') + '" />', 'g')), 1, pkg);
+  assert.ok(m.indexOf('</queries>') < m.indexOf('</manifest>') && m.trim().endsWith('</manifest>'));
 });
 
 t('ikon peluncur lengkap untuk lima kerapatan layar', () => {

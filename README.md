@@ -9,7 +9,7 @@ Ada dua tema retro: **Klasik** (abu-abu perak, teal, dan bilah judul biru ala Wi
 ## Fitur
 
 - **Dompet**: tunai, rekening bank, e-wallet. Saldo total dan kekayaan bersih terlihat di Beranda.
-- **Cocokkan saldo**: ketuk dompet, pilih **Cocokkan saldo**, lalu ketik angka yang tampil di aplikasi bank atau e-wallet (atau jumlah uang tunai yang kamu hitung). Selisihnya dicatat sebagai pemasukan atau pengeluaran berkategori **Penyesuaian** dan bisa diurungkan. Penyesuaian ikut total bulan dan per kategori, tetapi tidak dihitung sebagai belanja hari itu (grafik harian, rata-rata, perkiraan, dan pengeluaran terbesar). Dompet di Beranda menampilkan tanggal terakhir dicocokkan, misalnya *Cocok 23 Des*.
+- **Cocokkan saldo**: ketuk dompet, pilih **Cocokkan saldo**, lalu ketik angka yang tampil di aplikasi bank atau e-wallet (atau jumlah uang tunai yang kamu hitung). Selisihnya dicatat sebagai pemasukan atau pengeluaran berkategori **Penyesuaian** dan bisa diurungkan. Penyesuaian ikut total bulan dan per kategori, tetapi tidak dihitung sebagai belanja hari itu (grafik harian, rata-rata, perkiraan, dan transaksi terbesar). Dompet di Beranda menampilkan tanggal terakhir dicocokkan, misalnya *Cocok 23 Des*. Di aplikasi Android, layar ini juga punya tombol seperti **Buka GoPay** atau **Buka BCA** untuk membuka aplikasinya, melihat saldo, lalu kembali. Buku Kas hanya membukanya, tidak membaca apa pun dari aplikasi itu.
 - **Catat cepat**: ketik seperti ngobrol, kategori dan tanggal dikenali otomatis.
   - `makan siang 25rb`
   - `gaji +7,5jt`
@@ -125,7 +125,7 @@ fonts/                huruf bitmap dan teks, beserta lisensinya
 icons/                ikon aplikasi
 tests/                tes logika, daftar offline, pembungkus Android, dan browser
 tools/                pembuat ikon
-native/               pembungkus Android (Capacitor): konfigurasi, ikon, kunci tanda tangan, skrip
+native/               pembungkus Android (Capacitor): konfigurasi, ikon, skrip, dan kode Java di android-src/
 .github/workflows/    android.yml: membangun dan menerbitkan APK
 ```
 

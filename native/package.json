@@ -1,6 +1,6 @@
 {
   "name": "buku-kas-native",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "Pembungkus Android untuk Buku Kas memakai Capacitor. Dibangun otomatis oleh GitHub Actions, lihat .github/workflows/android.yml.",
   "dependencies": {

@@ -1,7 +1,7 @@
 /* Service worker Buku Kas: menyimpan seluruh aplikasi di perangkat supaya bisa dibuka tanpa internet.
    Setiap kali ada berkas yang berubah, naikkan VERSION di sini bersamaan dengan APP_VERSION di js/env.js.
    Tanpa itu, pengguna yang sudah memasang aplikasi tidak akan menerima pembaruan. */
-const VERSION = 'bukukas-1.2.0';
+const VERSION = 'bukukas-1.2.1';
 
 const SHELL = [
   './',
@@ -25,6 +25,7 @@ const SHELL = [
   'js/env.js',
   'js/io.js',
   'js/lcd.js',
+  'js/native.js',
   'js/parse.js',
   'js/reconcile.js',
   'js/sheets-core.js',

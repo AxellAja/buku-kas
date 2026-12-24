@@ -13,12 +13,12 @@ fs.mkdirSync(out, { recursive: true });
   const errs = [];
   for (const scheme of ['light', 'dark']) {
     const ctx = await b.newContext({ viewport: { width: W, height: 844 }, deviceScaleFactor: 1, colorScheme: scheme });
-    const page = await ctx.newPage();
-    page.on('pageerror', e => errs.push(scheme + ' pageerror: ' + e.message));
-    page.on('console', m => { if (m.type() === 'error') errs.push(scheme + ' console: ' + m.text()); });
+    const page = await ctx.newPage(), main = page;
+    const watch = p => { p.on('pageerror', e => errs.push(scheme + ' pageerror: ' + e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(scheme + ' console: ' + m.text()); }); };
+    watch(page);
     await page.goto(`http://127.0.0.1:${s.port}/buku-kas/`);
     await page.waitForSelector('#view .win');
-    const shot = async name => {
+    const shot = async (name, page = main) => {
       await page.waitForTimeout(150);
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if (wide > 0) errs.push(`${name} ${scheme} ${W}: gulir mendatar ${wide}px`);
@@ -59,6 +59,20 @@ fs.mkdirSync(out, { recursive: true });
     await page.fill('#spSub', '240000'); await page.click('[data-act="sp-n"][data-v="1"]'); await shot('12-split');
     await page.click('[data-act="page-back"]'); await page.click('#startBtn'); await page.click('[data-act="go"][data-v="settings"]'); await shot('full-13-settings');
     await ctx.close();
+    // versi aplikasi Android (window.Capacitor tiruan): tombol buka aplikasi di Cocokkan saldo, termasuk yang banyak
+    const apk = await b.newContext({ viewport: { width: W, height: 844 }, deviceScaleFactor: 1, colorScheme: scheme });
+    await apk.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { BukuKas: { openApp: async () => ({ opened: false }) } } }; });
+    const hp = await apk.newPage();
+    watch(hp);
+    await hp.goto(`http://127.0.0.1:${s.port}/buku-kas/`);
+    await hp.waitForSelector('#view .win');
+    await hp.click('[data-act="demo"]');
+    await hp.waitForSelector('.lcd svg');
+    await hp.click('button.row[data-act="w-new"]'); await hp.fill('#wName', 'Tabungan'); await hp.click('[data-act="w-kind"][data-v="Bank"]');
+    await hp.click('[data-act="w-save"]'); await hp.waitForSelector('#sheet', { state: 'hidden' });
+    await hp.click('button.row[data-act="w-edit"]:has-text("Tabungan")'); await hp.click('[data-act="w-check"]'); await shot('01f-cocokkan-apk', hp);
+    await hp.click('[data-act="rc-open"]'); await shot('01g-toast-apk', hp);
+    await apk.close();
   }
   console.log(errs.length ? errs.join('\n') : 'tanpa galat');
   await b.close(); await s.close();

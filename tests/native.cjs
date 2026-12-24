@@ -19,7 +19,8 @@ const ok = (c, m) => { if (c) console.log('ok   ' + m); else { fails++; console.
     window.__calls = []; window.__mode = 'ok';
     const Filesystem = { writeFile: async o => { window.__calls.push(['writeFile', o]); return { uri: 'file:///data/user/0/com.axellaja.bukukas/cache/' + o.path }; } };
     const Share = { share: async o => { window.__calls.push(['share', o]); if (window.__mode === 'cancel') throw new Error('Share canceled'); if (window.__mode === 'fail') throw new Error('boom'); return {}; } };
-    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { Filesystem, Share } };
+    const BukuKas = { openApp: async o => { window.__calls.push(['openApp', o]); return { opened: window.__mode !== 'none' }; } };
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { Filesystem, Share, BukuKas } };
   });
   const page = await ctx.newPage();
   const errs = [];
@@ -79,6 +80,34 @@ const ok = (c, m) => { if (c) console.log('ok   ' + m); else { fails++; console.
   await page.waitForFunction(() => window.__calls.length >= 6);
   await page.waitForTimeout(100);
   ok((await toast()) === 'Berkas belum bisa disimpan. Coba lagi.', 'gagal menyimpan: pengguna diberi tahu (' + await toast() + ')');
+
+  // cocokkan saldo: tombol untuk membuka aplikasi bank atau e-wallet
+  await page.evaluate(() => { window.__mode = 'ok'; window.__calls = []; });
+  await page.click('.taskbar .tab[data-v="home"]');
+  await page.click('button.row[data-act="w-new"]');
+  await page.click('[data-act="w-pre"][data-v="GoPay"]');
+  await page.fill('#wStart', '50000');
+  await page.click('[data-act="w-save"]');
+  await page.waitForSelector('#sheet', { state: 'hidden' });
+  const appsOpened = async () => (await page.evaluate(() => window.__calls)).filter(c => c[0] === 'openApp').map(c => c[1].packageName);
+  const tombolBuka = async () => (await page.locator('[data-act="rc-open"]').allInnerTexts()).map(x => nb(x).trim()).join(', ');
+  const bukaCocok = async nama => { await page.click(`button.row[data-act="w-edit"]:has-text("${nama}")`); await page.click('[data-act="w-check"]'); await page.waitForTimeout(150); };
+  await bukaCocok('GoPay');
+  ok((await tombolBuka()) === 'Buka GoPay', 'dompet GoPay menawarkan "Buka GoPay": ' + await tombolBuka());
+  ok(await page.evaluate(() => document.activeElement.id !== 'rcAmt'), 'papan ketik tidak langsung muncul, tombol aplikasi tetap terlihat');
+  await page.click('[data-act="rc-open"]');
+  await page.waitForTimeout(100);
+  ok((await appsOpened()).join() === 'com.gojek.gopay', 'membuka paket GoPay: ' + (await appsOpened()).join());
+  await page.evaluate(() => { window.__mode = 'none'; window.__calls = []; });
+  await page.click('[data-act="rc-open"]');
+  await page.waitForTimeout(100);
+  ok((await appsOpened()).join() === 'com.gojek.gopay,com.gojek.app', 'paket cadangan dicoba: ' + (await appsOpened()).join());
+  ok((await toast()) === 'GoPay belum terpasang di ponsel ini', 'belum terpasang diberi tahu: ' + await toast());
+  await page.click('[data-act="sheet-close"].tbtn');
+  await page.waitForSelector('#sheet', { state: 'hidden' });
+  await bukaCocok('Tunai');
+  ok((await tombolBuka()) === '', 'dompet tunai tidak menawarkan aplikasi');
+  await page.click('[data-act="sheet-close"].tbtn');
 
   ok(errs.length === 0, 'tidak ada galat konsol' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close(); await s.close();

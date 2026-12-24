@@ -1,5 +1,6 @@
 // Berkas keluar: CSV dan cadangan JSON. Semua dibuat di perangkat, tidak ada yang dikirim ke server.
 import { NATIVE } from './env.js';
+import { plugin } from './native.js';
 const q = v => { const t = String(v == null ? '' : v); return /[";\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
 const TYPE = { in: 'Masuk', out: 'Keluar', transfer: 'Pindah dompet', save: 'Tabungan', debt: 'Utang piutang' };
 
@@ -23,9 +24,7 @@ export function toCSV(s, ym) {
 // Di aplikasi Android, WebView tidak bisa mengunduh berkas dan tidak punya Web Share.
 // Berkas ditulis ke folder cache aplikasi lalu dibagikan lewat lembar bagikan Android (Drive, WhatsApp, Email, dll).
 async function saveNative(name, text) {
-  const C = window.Capacitor;
-  const plug = n => (C.Plugins && C.Plugins[n]) || (typeof C.registerPlugin === 'function' ? C.registerPlugin(n) : null);
-  const fs = plug('Filesystem'), sh = plug('Share');
+  const fs = plugin('Filesystem'), sh = plugin('Share');
   if (!fs || !sh) throw new Error('Fitur simpan berkas tidak tersedia di aplikasi ini.');
   const w = await fs.writeFile({ path: name, data: text, directory: 'CACHE', encoding: 'utf8' });
   try {

@@ -3,6 +3,9 @@ import { $, esc, today, rp, addMonthsClamp, dshort } from './util.js';
 import * as store from './store.js';
 import { balances } from './calc.js';
 import { reconcile } from './reconcile.js';
+import { APPS, appsFor } from './apps.js';
+import { openApp } from './native.js';
+import { ENV } from './env.js';
 import { openSheet, closeSheet, toast, arm, moneyVal, showErr, walletOptions, defaultWallet, seg, amtField, autoFocus } from './ui.js';
 import { openDebtDetail } from './sheets-plan.js';
 
@@ -135,18 +138,26 @@ const HOW = {
 export function openReconcile(id, actual) {
   const s = state(), w = s.wallets.find(x => x.id === id);
   if (!w) return;
-  const cash = isCash(w);
+  const cash = isCash(w), apps = ENV.native ? appsFor(w) : [];
   const sh = openSheet('Cocokkan saldo', `
     <div class="kv"><span>Dompet</span><span>${esc(w.name)}</span></div>
     <div class="kv"><span>Saldo di Buku Kas</span><span class="num">${rp(balances(s).bal[w.id] || 0)}</span></div>
-    <p class="hint" style="margin:10px 0">${HOW[w.type] || HOW.Tunai}</p>
+    <p class="hint" style="margin:10px 0">${apps.length ? 'Buka aplikasinya, lihat saldo, lalu kembali ke sini dan ketik angkanya.' : HOW[w.type] || HOW.Tunai}</p>
+    ${apps.length ? `<div class="field"><span class="lab">Cek saldo asli</span><div class="chips">${apps.map(a => `<button type="button" class="btn sm" data-act="rc-open" data-v="${a.id}">Buka ${esc(a.name)}</button>`).join('')}</div></div>` : ''}
     ${amtField('rcAmt', cash ? 'Uang yang ada' : 'Saldo di aplikasi', actual)}
     <div aria-live="polite"><p class="note" id="rcOut" hidden></p></div>
     <p class="err" id="fErr" role="alert" hidden></p>
     <div class="actions"><button type="button" class="btn def" data-act="rc-save">Catat penyesuaian</button></div>
     <p class="hint" style="margin-top:8px">Selisih dicatat sebagai transaksi Penyesuaian dan bisa diurungkan.</p>`);
   sh.dataset.edit = w.id;
-  if (actual === undefined) autoFocus('rcAmt'); else showDiff();
+  // bila ada tombol aplikasi, papan ketik tidak dimunculkan dulu supaya tombolnya terlihat
+  if (actual !== undefined) showDiff(); else if (!apps.length) autoFocus('rcAmt');
+}
+async function openMoneyApp(id) {
+  const a = APPS.find(x => x.id === id);
+  if (!a) return;
+  const r = await openApp(a.pkgs);
+  if (!r.ok) toast(a.name + (r.reason === 'notfound' ? ' belum terpasang di ponsel ini' : ' belum bisa dibuka dari sini'));
 }
 function showDiff() {
   const s = state(), w = s.wallets.find(x => x.id === $('#sheet').dataset.edit), out = $('#rcOut');
@@ -209,6 +220,7 @@ export const acts = {
   'w-del': el => deleteWallet(el),
   'w-check': () => openReconcile($('#sheet').dataset.edit),
   'rc-save': () => submitReconcile(),
+  'rc-open': el => openMoneyApp(el.dataset.v),
   'g-new': el => openGoal(null, el.dataset.v),
   'g-edit': el => openGoal(el.dataset.id),
   'g-dl': el => { const n = +el.dataset.v; $('#gDl').value = n ? addMonthsClamp(today(), n) : ''; },
