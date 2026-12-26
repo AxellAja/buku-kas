@@ -9,7 +9,7 @@ Ada dua tema retro: **Klasik** (abu-abu perak, teal, dan bilah judul biru ala Wi
 ## Fitur
 
 - **Dompet**: tunai, rekening bank, e-wallet. Saldo total dan kekayaan bersih terlihat di Beranda.
-- **Cocokkan saldo**: ketuk dompet, pilih **Cocokkan saldo**, lalu ketik angka yang tampil di aplikasi bank atau e-wallet (atau jumlah uang tunai yang kamu hitung). Selisihnya dicatat sebagai pemasukan atau pengeluaran berkategori **Penyesuaian** dan bisa diurungkan. Penyesuaian ikut total bulan dan per kategori, tetapi tidak dihitung sebagai belanja hari itu (grafik harian, rata-rata, perkiraan, dan transaksi terbesar). Dompet di Beranda menampilkan tanggal terakhir dicocokkan, misalnya *Cocok 23 Des*. Di aplikasi Android, layar ini juga punya tombol seperti **Buka GoPay** atau **Buka BCA** untuk membuka aplikasinya, melihat saldo, lalu kembali. Buku Kas hanya membukanya, tidak membaca apa pun dari aplikasi itu.
+- **Cocokkan saldo**: ketuk dompet, pilih **Cocokkan saldo**, lalu ketik angka yang tampil di aplikasi bank atau e-wallet (atau jumlah uang tunai yang kamu hitung). Selisihnya dicatat sebagai pemasukan atau pengeluaran berkategori **Penyesuaian** dan bisa diurungkan. Penyesuaian ikut total bulan dan per kategori, tetapi tidak dihitung sebagai belanja hari itu (grafik harian, rata-rata, perkiraan, dan kartu *Pengeluaran terbesar*). Dompet di Beranda menampilkan tanggal terakhir dicocokkan, misalnya *Cocok 23 Des*. Di aplikasi Android, layar ini juga punya tombol seperti **Buka GoPay** atau **Buka BCA** untuk membuka aplikasinya, melihat saldo, lalu kembali. Buku Kas hanya membukanya, tidak membaca apa pun dari aplikasi itu.
 - **Catat cepat**: ketik seperti ngobrol, kategori dan tanggal dikenali otomatis.
   - `makan siang 25rb`
   - `gaji +7,5jt`
@@ -25,7 +25,7 @@ Ada dua tema retro: **Klasik** (abu-abu perak, teal, dan bilah judul biru ala Wi
 - **Laporan** bulanan dan tahunan: grafik enam bulan terakhir, pengeluaran per hari, per kategori, catatan otomatis, dan ekspor CSV.
 - **Riwayat** dengan pencarian dan filter jenis, dompet, dan kategori.
 - **Urungkan hapus**: menghapus perlu dua ketukan, lalu pemberitahuan menawarkan tombol **Urungkan** (juga Ctrl atau Cmd+Z) untuk transaksi, target, tagihan, utang, aset, dan anggaran yang dikosongkan.
-- **Pengingat** di Beranda: tagihan dan utang yang segera jatuh tempo, anggaran hampir habis, dan cadangan data yang sudah lama.
+- **Pengingat** di Beranda: tagihan dan utang yang segera jatuh tempo, saldo dompet yang menipis, anggaran hampir habis, dan cadangan data yang sudah lama. Batas saldo menipis diatur di Pengaturan, bagian **Pengingat** (kosong berarti mati). Tombol **Lihat** membuka dompetnya, tempat saldonya bisa langsung dicocokkan.
 - **Cadangan dan pulihkan** lewat berkas JSON, tombol sembunyikan angka, dan data contoh untuk mencoba.
 
 ## Pasang dan pakai offline

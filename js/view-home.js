@@ -1,7 +1,7 @@
 // Beranda: saldo, catat cepat, pengingat, dompet, transaksi terbaru.
-import { $, esc, today, rp, short, daysBetween, ymOf, addDays, dlabel, dshort } from './util.js';
+import { $, esc, today, rp, short, ymOf, addDays, dlabel, dshort } from './util.js';
 import * as store from './store.js';
-import { balances, netWorth, monthStats, dueList, debtDueList, budgetStatus } from './calc.js';
+import { balances, netWorth, monthStats, dueList, debtDueList, budgetStatus, lowBalances, backupDue } from './calc.js';
 import { parseQuick } from './parse.js';
 import { lcdSVG } from './lcd.js';
 import { makeDemo } from './demo.js';
@@ -76,12 +76,15 @@ function reminders(s, td) {
     const utang = x.d.kind === 'utang', late = x.days < 0;
     rows.push(`<div class="rem"><span class="m"><b>${utang ? 'Utang ke ' : 'Piutang dari '}${esc(x.d.person)}${late ? tag('Terlambat', 'bad') : x.days === 0 ? tag('Hari ini', 'warn') : ''}</b><small>Sisa ${rp(x.info.left)} · jatuh tempo ${esc(dshort(x.d.due))}</small></span><button type="button" class="btn sm" data-act="d-open" data-id="${esc(x.d.id)}">Lihat</button></div>`);
   }
+  for (const { w, bal } of lowBalances(s, s.settings.lowAt)) {
+    rows.push(`<div class="rem"><span class="m"><b>${esc(w.name)}${tag('Menipis', 'warn')}</b><small>Saldo ${rp(bal)}, di bawah batas ${rp(+s.settings.lowAt)}</small></span><button type="button" class="btn sm" data-act="w-edit" data-id="${esc(w.id)}">Lihat</button></div>`);
+  }
   for (const r of budgetStatus(s, ymOf(td), ver, td).rows.filter(r => r.pct >= 0.8)) {
     rows.push(`<div class="rem"><span class="m"><b>${esc(r.cat)}${tag(r.pct >= 1 ? 'Lewat' : 'Hampir', r.pct >= 1 ? 'bad' : 'warn')}</b><small>${Math.round(r.pct * 100)}% dari ${rp(r.limit)} terpakai</small></span><button type="button" class="btn sm" data-act="plan-go" data-v="budget">Lihat</button></div>`);
   }
-  const lb = s.settings.lastBackup;
-  if (!store.isDemo() && s.tx.length >= 20 && (!lb || daysBetween(lb, td) > 14)) {
-    rows.push(`<div class="rem"><span class="m"><b>Cadangan data</b><small>${lb ? 'Terakhir ' + daysBetween(lb, td) + ' hari lalu' : 'Belum pernah dicadangkan'}</small></span><button type="button" class="btn sm" data-act="backup-now">Cadangkan</button></div>`);
+  const bk = backupDue(s, td);
+  if (!store.isDemo() && bk.due) {
+    rows.push(`<div class="rem"><span class="m"><b>Cadangan data</b><small>${bk.days === null ? 'Belum pernah dicadangkan' : 'Terakhir ' + bk.days + ' hari lalu'}</small></span><button type="button" class="btn sm" data-act="backup-now">Cadangkan</button></div>`);
   }
   return rows.length ? win('Pengingat', rows.join('')) : '';
 }

@@ -28,6 +28,9 @@ fs.mkdirSync(out, { recursive: true });
       // keterangan di baris dompet tidak boleh terpotong jadi "…"
       const cut = await page.evaluate(() => [...document.querySelectorAll('button.row[data-act="w-edit"] small')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth).map(e => e.textContent));
       if (cut.length) errs.push(`${name} ${scheme} ${W}: keterangan dompet terpotong: ${cut.join(' | ')}`);
+      // tag pada judul baris Pengingat tidak boleh ikut terpotong
+      const lost = await page.evaluate(() => [...document.querySelectorAll('.rem .m b .tag')].filter(t => t.offsetParent && t.getBoundingClientRect().right > t.parentElement.getBoundingClientRect().right + 0.5).map(t => t.parentElement.textContent));
+      if (lost.length) errs.push(`${name} ${scheme} ${W}: tag Pengingat terpotong: ${lost.join(' | ')}`);
       await page.screenshot({ path: `${out}/${name}-${scheme}-${W}.png`, fullPage: name.startsWith('full-') });
     };
     await shot('00-welcome');
@@ -58,6 +61,9 @@ fs.mkdirSync(out, { recursive: true });
     await page.click('[data-act="page-back"]'); await page.click('#startBtn'); await page.click('[data-act="go"][data-v="split"]');
     await page.fill('#spSub', '240000'); await page.click('[data-act="sp-n"][data-v="1"]'); await shot('12-split');
     await page.click('[data-act="page-back"]'); await page.click('#startBtn'); await page.click('[data-act="go"][data-v="settings"]'); await shot('full-13-settings');
+    // peringatan saldo menipis: batas besar supaya beberapa dompet contoh muncul
+    await page.fill('#setLow', '5000000'); await page.click('[data-act="low-save"]'); await shot('13b-batas-saldo');
+    await page.click('.taskbar .tab[data-v="home"]'); await page.waitForSelector('.lcd svg'); await shot('full-14-home-menipis');
     await ctx.close();
     // versi aplikasi Android (window.Capacitor tiruan): tombol buka aplikasi di Cocokkan saldo, termasuk yang banyak
     const apk = await b.newContext({ viewport: { width: W, height: 844 }, deviceScaleFactor: 1, colorScheme: scheme });

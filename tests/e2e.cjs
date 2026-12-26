@@ -344,6 +344,47 @@ const eq = (a, b, m) => ok(a === b, m + (a === b ? '' : `  (dapat: ${JSON.string
     await c3.close();
   }
 
+  // ===== saldo menipis: batasnya diatur di Pengaturan, muncul di Pengingat (konteks baru) =====
+  {
+    const c4 = await b.newContext({ viewport: { width: 390, height: 844 } });
+    const p4 = await c4.newPage();
+    p4.setDefaultTimeout(4000);
+    p4.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+    p4.on('pageerror', e => errs.push('pageerror: ' + e.message));
+    const txt = async sel => (await p4.locator(sel).first().innerText()).replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+    const keAturan = async () => { await p4.click('#startBtn'); await p4.click('[data-act="go"][data-v="settings"]'); await p4.waitForSelector('.page-h h2'); };
+    const keBeranda = async () => { await p4.click('[data-act="page-back"]'); await p4.waitForSelector('.lcd svg'); };
+    try {
+      await p4.goto(url);
+      await p4.click('button[data-act="w-new"][data-v="Tunai"]');
+      await p4.fill('#wStart', '40000');
+      await p4.click('[data-act="w-save"]');
+      await p4.waitForSelector('#sheet', { state: 'hidden' });
+      eq(await p4.locator('#view .rem').count(), 0, 'tanpa batas tidak ada peringatan saldo');
+      await keAturan();
+      eq(await p4.inputValue('#setLow'), '', 'batas saldo awalnya kosong');
+      await p4.fill('#setLow', '50000');
+      await p4.click('[data-act="low-save"]');
+      eq(await txt('#toast'), 'Batas saldo menipis disimpan', 'toast batas disimpan');
+      await keBeranda();
+      const baris = await txt('#view .rem');
+      ok(baris.includes('Tunai') && baris.includes('Menipis') && baris.includes('Saldo Rp 40.000, di bawah batas Rp 50.000'), 'Pengingat memuat saldo menipis: ' + baris);
+      await p4.click('#view .rem [data-act="w-edit"]');
+      await p4.waitForSelector('#sheet:not([hidden])');
+      eq(await p4.inputValue('#wName'), 'Tunai', 'tombol Lihat membuka dompet yang menipis');
+      await p4.click('#sheet [data-act="sheet-close"]');
+      await p4.waitForSelector('#sheet', { state: 'hidden' });
+      await keAturan();
+      eq(await p4.inputValue('#setLow'), '50.000', 'batas tersimpan tampil lagi');
+      await p4.fill('#setLow', '');
+      await p4.press('#setLow', 'Enter');
+      eq(await txt('#toast'), 'Peringatan saldo menipis dimatikan', 'Enter menyimpan, batas kosong mematikan');
+      await keBeranda();
+      eq(await p4.locator('#view .rem').count(), 0, 'sesudah dimatikan peringatan hilang');
+    } catch (e) { ok(false, 'alur saldo menipis: ' + e.message.split('\n')[0]); }
+    await c4.close();
+  }
+
   await ctx.setOffline(false);
   ok(errs.length === 0, 'tidak ada galat JavaScript' + (errs.length ? ':\n' + errs.join('\n') : ''));
   await b.close(); await s.close();

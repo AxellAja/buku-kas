@@ -113,7 +113,7 @@ const nav = {
 const ACTS = Object.assign({}, core.acts, planS.acts, home.acts, hist.acts, planV.acts, report.acts, pages.acts, settings.acts, uiActs, nav);
 const CHG = Object.assign({}, core.chg, planS.chg, home.chg, hist.chg, planV.chg, pages.chg, settings.chg);
 const INP = Object.assign({}, core.inp, home.inp, hist.inp, pages.inp);
-const ENTER = Object.assign({}, home.enter);
+const ENTER = Object.assign({}, home.enter, settings.enter);
 
 // ---------- peristiwa ----------
 function wire() {

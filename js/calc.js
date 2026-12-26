@@ -105,6 +105,20 @@ export function debtDueList(s, td = today(), horizon = 7) {
     .map(x => Object.assign(x, { days: daysBetween(td, x.d.due) })).filter(x => x.days <= horizon).sort((a, b) => a.days - b.days);
 }
 
+// Dompet yang saldonya di bawah batas, dari yang paling sedikit. Batas 0 atau kosong berarti dimatikan.
+export function lowBalances(s, threshold) {
+  const min = +threshold || 0;
+  if (min <= 0) return [];
+  const { bal } = balances(s);
+  return s.wallets.map(w => ({ w, bal: bal[w.id] || 0 })).filter(x => x.bal < min).sort((a, b) => a.bal - b.bal);
+}
+
+// Cadangan perlu diingatkan: mulai 20 transaksi, belum pernah dicadangkan atau sudah lewat 14 hari.
+export function backupDue(s, td = today()) {
+  const days = s.settings.lastBackup ? daysBetween(s.settings.lastBackup, td) : null;
+  return { due: s.tx.length >= 20 && (days === null || days > 14), days };
+}
+
 // ---- target tabungan ----
 export function goalPlan(g, saved, td = today()) {
   const target = +g.target || 0, left = Math.max(0, target - saved);

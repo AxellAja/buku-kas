@@ -1,7 +1,7 @@
 // Pengaturan dan data: tampilan, mode offline, cadangan, kategori, hapus data.
 import { $, esc, today, dshort, daysBetween } from './util.js';
 import * as store from './store.js';
-import { U, win, seg, tbtn, openSheet, closeSheet, toast, arm, rerender } from './ui.js';
+import { U, win, seg, tbtn, openSheet, closeSheet, toast, arm, rerender, amtField, moneyVal } from './ui.js';
 import { toCSV, saveFile } from './io.js';
 import { ENV, APP_VERSION } from './env.js';
 
@@ -54,6 +54,12 @@ function dataBlock(s) {
     <p class="hint" style="margin-top:6px">CSV memakai pemisah titik koma dan terbaca rapi di Excel versi Indonesia atau Google Sheets.</p>`;
 }
 
+function remindBlock(s) {
+  return `${amtField('setLow', 'Ingatkan bila saldo dompet di bawah', s.settings.lowAt)}
+    <div class="actions"><button type="button" class="btn" data-act="low-save">Simpan batas</button></div>
+    <p class="hint" style="margin-top:6px">Dompet di bawah angka ini muncul di Pengingat di Beranda. Kosongkan untuk mematikan.</p>`;
+}
+
 function catsBlock(s) {
   const chip = (type, c) => `<span style="display:inline-flex;align-items:center;gap:2px" class="tag">${esc(c)}<button type="button" class="tbtn" data-act="cat-del" data-type="${type}" data-v="${esc(c)}" aria-label="Hapus kategori ${esc(c)}" style="min-height:20px;padding:0 4px;margin-left:4px">×</button></span>`;
   const out = s.cats.out || [], inn = s.cats.in || [];
@@ -71,6 +77,7 @@ export function renderSettings(s) {
     win('Tampilan', `${seg([['auto', 'Otomatis'], ['light', 'Klasik'], ['dark', 'Arcade']], th, 'set-theme')}
       <p class="hint" style="margin:-4px 0 10px">Klasik: teal dan abu-abu ala desktop 90-an. Arcade: ungu malam dengan warna neon. Otomatis mengikuti pengaturan perangkat.</p>
       <label class="check"><input type="checkbox" id="setHide" data-chg="set-hide"${s.settings.hide ? ' checked' : ''}><span>Sembunyikan semua angka</span></label>`) +
+    win('Pengingat', remindBlock(s)) +
     win('Mode offline', offlineBlock()) +
     win('Data dan cadangan', dataBlock(s)) +
     win('Kategori', catsBlock(s)) +
@@ -118,6 +125,11 @@ export const acts = {
     try { const r = store.parseBackup(localStorage.getItem(PREV)); store.restore(r.data); toast('Data sebelumnya dikembalikan'); }
     catch (e) { toast('Tidak ada salinan yang bisa dikembalikan.'); }
   },
+  'low-save': () => {
+    const n = moneyVal($('#setLow'));
+    store.setSettings({ lowAt: n });
+    toast(n ? 'Batas saldo menipis disimpan' : 'Peringatan saldo menipis dimatikan');
+  },
   'cat-add': () => {
     const name = $('#newCat').value.trim(), type = $('#newCatType').value;
     if (!name) { toast('Tulis nama kategorinya.'); return; }
@@ -135,3 +147,4 @@ export const chg = {
   'restore-file': el => { pickRestore(el); },
   'set-hide': el => { store.setSettings({ hide: el.checked }); }
 };
+export const enter = { setLow: () => acts['low-save']() };

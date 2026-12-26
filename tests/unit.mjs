@@ -538,4 +538,36 @@ t('hasil cocokkan saldo bisa diurungkan sekaligus', () => {
   assert.equal(st().tx.length, 0);
 });
 
+t('saldo menipis: hanya yang di bawah batas, urut dari yang paling sedikit', () => {
+  fresh();
+  dompet('Tunai', 'Tunai', 100000); dompet('BCA', 'Bank', 49999); dompet('OVO', 'E-wallet', 50000); dompet('DANA', 'E-wallet', -5000);
+  assert.deepEqual(C.lowBalances(st(), 50000).map(x => [x.w.name, x.bal]), [['DANA', -5000], ['BCA', 49999]], 'saldo tepat di batas belum menipis');
+  for (const mati of [0, -1, undefined, 'abc']) assert.deepEqual(C.lowBalances(st(), mati), [], 'batas ' + mati + ' berarti mati');
+  fresh();
+  assert.deepEqual(C.lowBalances(st(), 50000), [], 'tanpa dompet');
+});
+
+t('pengingat cadangan: mulai 20 transaksi, belum pernah atau lewat 14 hari', () => {
+  fresh();
+  const w = dompet('Tunai', 'Tunai'), catat = () => S.addTx({ type: 'in', amount: 1000, wallet: w, cat: 'Gaji', date: '2026-12-01', note: '' });
+  for (let i = 0; i < 19; i++) catat();
+  assert.deepEqual(C.backupDue(st(), '2026-12-20'), { due: false, days: null });
+  catat();
+  assert.deepEqual(C.backupDue(st(), '2026-12-20'), { due: true, days: null });
+  S.setSettings({ lastBackup: '2026-12-06' });
+  assert.deepEqual(C.backupDue(st(), '2026-12-20'), { due: false, days: 14 });
+  S.setSettings({ lastBackup: '2026-12-05' });
+  assert.deepEqual(C.backupDue(st(), '2026-12-20'), { due: true, days: 15 });
+});
+
+t('batas saldo menipis: data lama mendapat 0, cadangan membawanya', () => {
+  mem.clear();
+  mem.set(S.KEY, JSON.stringify({ v: 2, wallets: [], tx: [], settings: { theme: 'dark', hide: false, lastBackup: '', onboarded: true } }));
+  S.load();
+  assert.equal(st().settings.lowAt, 0);
+  assert.equal(st().settings.theme, 'dark');
+  const r = S.parseBackup(JSON.stringify({ app: 'bukukas', wallets: [], tx: [], settings: { lowAt: 75000 } }));
+  assert.equal(r.data.settings.lowAt, 75000);
+});
+
 console.log(`\n${ok} kelompok uji lulus` + (process.exitCode ? ', ada yang gagal' : ''));
