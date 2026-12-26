@@ -30,6 +30,9 @@ public class BukuKasPlugin extends Plugin {
                 opened = true;
             } catch (ActivityNotFoundException e) {
                 opened = false;
+            } catch (RuntimeException e) {
+                call.reject("Aplikasi belum bisa dibuka", e);
+                return;
             }
         }
         JSObject result = new JSObject();

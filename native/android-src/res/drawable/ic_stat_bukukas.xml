@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Ikon notifikasi: buku kas dengan punggung dan dua baris catatan. Android hanya memakai alfanya. -->
+    <path android:pathData="M5,3h14v18H5z" android:strokeColor="#FFFFFFFF" android:strokeWidth="2" />
+    <path android:pathData="M9,3v18" android:strokeColor="#FFFFFFFF" android:strokeWidth="2" />
+    <path android:pathData="M12,8h4M12,12h4" android:strokeColor="#FFFFFFFF" android:strokeWidth="2" />
+</vector>

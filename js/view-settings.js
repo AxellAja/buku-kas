@@ -4,6 +4,7 @@ import * as store from './store.js';
 import { U, win, seg, tbtn, openSheet, closeSheet, toast, arm, rerender, amtField, moneyVal } from './ui.js';
 import { toCSV, saveFile } from './io.js';
 import { ENV, APP_VERSION } from './env.js';
+import { enableNotifications, sendSample } from './notify.js';
 
 const head = title => `<div class="page-h"><button type="button" class="btn" data-act="page-back" aria-label="Kembali">←</button><h2>${esc(title)}</h2></div>`;
 const PREV = store.KEY + '.prev';
@@ -57,7 +58,29 @@ function dataBlock(s) {
 function remindBlock(s) {
   return `${amtField('setLow', 'Ingatkan bila saldo dompet di bawah', s.settings.lowAt)}
     <div class="actions"><button type="button" class="btn" data-act="low-save">Simpan batas</button></div>
-    <p class="hint" style="margin-top:6px">Dompet di bawah angka ini muncul di Pengingat di Beranda. Kosongkan untuk mematikan.</p>`;
+    <p class="hint" style="margin-top:6px">Dompet dengan saldo di bawah angka ini muncul di Pengingat Beranda. Kosongkan untuk mematikan.</p>
+    ${notifBlock(s)}`;
+}
+
+function notifBlock(s) {
+  if (!ENV.native) return '<p class="hint" style="margin-top:10px">Notifikasi ponsel tersedia di aplikasi Android (APK).</p>';
+  const st = s.settings;
+  const cek = (key, label) => `<label class="check"><input type="checkbox"${key === 'nOn' ? ' id="nOn"' : ''} data-chg="n-toggle" data-key="${key}"${st[key] ? ' checked' : ''}><span>${label}</span></label>`;
+  const pilihan = st.nOn ? cek('nBills', 'Tagihan dan pemasukan berulang') + cek('nDebts', 'Utang dan piutang') +
+    cek('nLow', +st.lowAt > 0 ? 'Saldo menipis' : 'Saldo menipis (isi batas di atas)') + cek('nDaily', 'Catat harian pukul 20.00') + cek('nBackup', 'Cadangan tiap 7 hari') +
+    '<div class="actions"><button type="button" class="btn" data-act="n-sample">Kirim contoh pengingat</button></div>' : '';
+  return `<div style="margin-top:10px">${cek('nOn', 'Nyalakan notifikasi')}${pilihan}
+    <p class="hint" style="margin-top:6px">Notifikasi dibuat oleh ponsel ini sendiri, tanpa internet. Penghemat baterai bisa membuatnya terlambat.</p></div>`;
+}
+
+async function toggleNotif(el) {
+  const key = el.dataset.key, on = el.checked;
+  if (key !== 'nOn') { store.setSettings({ [key]: on }); return; }
+  if (!on) { store.setSettings({ nOn: false }); toast('Notifikasi dimatikan'); return; }
+  const r = await enableNotifications();
+  store.setSettings({ nOn: r === 'granted' });
+  if (r === 'granted') toast('Notifikasi dinyalakan');
+  else toast(r === 'denied' ? 'Izin notifikasi ditolak. Izinkan lewat Pengaturan Android, bagian Aplikasi, Buku Kas.' : 'Notifikasi belum bisa dipakai di ponsel ini. Pasang APK terbaru.', { ms: 7000 });
 }
 
 function catsBlock(s) {
@@ -130,6 +153,10 @@ export const acts = {
     store.setSettings({ lowAt: n });
     toast(n ? 'Batas saldo menipis disimpan' : 'Peringatan saldo menipis dimatikan');
   },
+  'n-sample': async () => {
+    const r = await sendSample();
+    toast(r === 'ok' ? 'Contoh dikirim, muncul beberapa detik lagi' : r === 'denied' ? 'Izin notifikasi belum diberikan.' : 'Contoh belum bisa dikirim.');
+  },
   'cat-add': () => {
     const name = $('#newCat').value.trim(), type = $('#newCatType').value;
     if (!name) { toast('Tulis nama kategorinya.'); return; }
@@ -145,6 +172,7 @@ export const acts = {
 };
 export const chg = {
   'restore-file': el => { pickRestore(el); },
-  'set-hide': el => { store.setSettings({ hide: el.checked }); }
+  'set-hide': el => { store.setSettings({ hide: el.checked }); },
+  'n-toggle': el => { toggleNotif(el); }
 };
 export const enter = { setLow: () => acts['low-save']() };

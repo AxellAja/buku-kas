@@ -67,7 +67,7 @@ fs.mkdirSync(out, { recursive: true });
     await ctx.close();
     // versi aplikasi Android (window.Capacitor tiruan): tombol buka aplikasi di Cocokkan saldo, termasuk yang banyak
     const apk = await b.newContext({ viewport: { width: W, height: 844 }, deviceScaleFactor: 1, colorScheme: scheme });
-    await apk.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { BukuKas: { openApp: async () => ({ opened: false }) } } }; });
+    await apk.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { BukuKas: { openApp: async () => ({ opened: false }) }, LocalNotifications: { getPending: async () => ({ notifications: [] }), cancel: async () => {}, checkPermissions: async () => ({ display: 'granted' }), requestPermissions: async () => ({ display: 'granted' }), createChannel: async () => {}, schedule: async () => {} } } }; });
     const hp = await apk.newPage();
     watch(hp);
     await hp.goto(`http://127.0.0.1:${s.port}/buku-kas/`);
@@ -78,6 +78,8 @@ fs.mkdirSync(out, { recursive: true });
     await hp.click('[data-act="w-save"]'); await hp.waitForSelector('#sheet', { state: 'hidden' });
     await hp.click('button.row[data-act="w-edit"]:has-text("Tabungan")'); await hp.click('[data-act="w-check"]'); await shot('01f-cocokkan-apk', hp);
     await hp.click('[data-act="rc-open"]'); await shot('01g-toast-apk', hp);
+    await hp.click('[data-act="sheet-close"].tbtn'); await hp.click('#startBtn'); await hp.click('[data-act="go"][data-v="settings"]');
+    await hp.click('#nOn'); await hp.waitForSelector('[data-act="n-sample"]'); await shot('full-15-settings-apk', hp);
     await apk.close();
   }
   console.log(errs.length ? errs.join('\n') : 'tanpa galat');

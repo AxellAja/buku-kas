@@ -12,9 +12,11 @@ const L = await import('../js/lcd.js');
 const IO = await import('../js/io.js');
 const A = await import('../js/apps.js');
 const R = await import('../js/reconcile.js');
+const N = await import('../js/notify.js');
 
 let ok = 0;
 const t = (name, fn) => { try { fn(); ok++; console.log('ok   ' + name); } catch (e) { console.error('GAGAL ' + name + '\n     ' + e.message); process.exitCode = 1; } };
+const ta = async (name, fn) => { try { await fn(); ok++; console.log('ok   ' + name); } catch (e) { console.error('GAGAL ' + name + '\n     ' + e.message); process.exitCode = 1; } finally { delete globalThis.window; } };
 const fresh = () => { mem.clear(); S.load(); };
 const st = () => S.state();
 const bal = () => C.balances(st());
@@ -568,6 +570,150 @@ t('batas saldo menipis: data lama mendapat 0, cadangan membawanya', () => {
   assert.equal(st().settings.theme, 'dark');
   const r = S.parseBackup(JSON.stringify({ app: 'bukukas', wallets: [], tx: [], settings: { lowAt: 75000 } }));
   assert.equal(r.data.settings.lowAt, 75000);
+});
+
+// ---- notifikasi ----
+const notif = (over = {}, set = {}) => Object.assign({ wallets: [], goals: [], tx: [], budgets: {}, recurring: [], debts: [], assets: [], created: '2026-12-01T00:00:00.000Z',
+  settings: Object.assign({ hide: false, lowAt: 0, lastBackup: '', nOn: true, nBills: true, nDebts: true, nLow: true, nDaily: false, nBackup: false }, set) }, over);
+const PAGI = new Date(2026, 11, 20, 8, 0);
+const ringkas = p => p.map(x => [x.kind, x.title, x.at.getMonth() + 1, x.at.getDate(), x.at.getHours()]);
+const tagihan = (id, name, next, over) => Object.assign({ id, name, type: 'out', amount: 186000, freq: 'monthly', next, auto: false, active: true }, over);
+
+t('rencana notifikasi: tagihan H-1 dan hari-H', () => {
+  const s = notif({ recurring: [tagihan('r1', 'Netflix', '2026-12-22'), tagihan('r2', 'Otomatis', '2026-12-22', { auto: true }), tagihan('r3', 'Mati', '2026-12-22', { active: false }), tagihan('r4', 'Jauh', '2027-01-20')] });
+  assert.deepEqual(ringkas(N.planNotifications(s, PAGI)), [['bill', 'Tagihan besok: Netflix', 12, 21, 9], ['bill', 'Tagihan hari ini: Netflix', 12, 22, 9]]);
+  assert.equal(N.planNotifications(s, PAGI)[0].body, 'Rp 186.000 jatuh tempo besok');
+  assert.deepEqual(ringkas(N.planNotifications(s, new Date(2026, 11, 21, 10, 0))), [['bill', 'Tagihan hari ini: Netflix', 12, 22, 9]], 'jam 09:00 H-1 sudah lewat');
+  const masuk = notif({ recurring: [tagihan('g', 'Gaji', '2026-12-22', { type: 'in', amount: 7500000 })] });
+  assert.equal(N.planNotifications(masuk, PAGI)[0].title, 'Pemasukan besok: Gaji');
+  assert.deepEqual(N.planNotifications(notif({ recurring: s.recurring }, { nBills: false }), PAGI), []);
+});
+
+t('utang lunas tidak diingatkan', () => {
+  const debts = [{ id: 'd1', kind: 'utang', person: 'Budi', amount: 100000, date: '2026-12-01', due: '2026-12-25' }, { id: 'd2', kind: 'piutang', person: 'Sari', amount: 50000, date: '2026-12-01', due: '2026-12-25' }, { id: 'd3', kind: 'utang', person: 'Tanpa tempo', amount: 1, date: '2026-12-01' }];
+  const tx = [{ id: 't1', type: 'debt', debt: 'd1', role: 'pay', amount: 100000, dir: -1, wallet: '', date: '2026-12-02' }];
+  const p = N.planNotifications(notif({ debts, tx }), PAGI);
+  assert.deepEqual(ringkas(p), [['debt', 'Piutang jatuh tempo besok', 12, 24, 9], ['debt', 'Piutang jatuh tempo hari ini', 12, 25, 9]]);
+  assert.equal(p[0].body, 'Dari Sari, sisa Rp 50.000');
+  assert.deepEqual(N.planNotifications(notif({ debts, tx }, { nDebts: false }), PAGI), []);
+});
+
+t('terlambat sekali: besok pukul 09:00', () => {
+  const s = notif({ recurring: [tagihan('r1', 'Listrik', '2026-12-18')], debts: [{ id: 'd1', kind: 'utang', person: 'Budi', amount: 100000, date: '2026-12-01', due: '2026-12-10' }] });
+  const p = N.planNotifications(s, PAGI);
+  assert.deepEqual(ringkas(p).map(x => [x[0], x[1], x[3], x[4]]).sort(), [['bill', 'Tagihan terlambat: Listrik', 21, 9], ['debt', 'Utang terlambat', 21, 9]]);
+  assert.equal(p.find(x => x.kind === 'debt').body, 'Ke Budi, sisa Rp 100.000, jatuh tempo 10 Des');
+  assert.equal(p.find(x => x.kind === 'bill').body, 'Rp 186.000, jatuh tempo 18 Des');
+});
+
+t('saldo menipis besok pagi', () => {
+  const wallets = [{ id: 'a', name: 'Tunai', start: 10000 }, { id: 'b', name: 'BCA', start: 200000 }];
+  const p = N.planNotifications(notif({ wallets }, { lowAt: 50000 }), PAGI);
+  assert.deepEqual(ringkas(p), [['low', 'Saldo menipis', 12, 21, 9]]);
+  assert.equal(p[0].body, 'Tunai di bawah Rp 50.000');
+  const banyak = ['A', 'B', 'C', 'D', 'E'].map((n, i) => ({ id: n, name: n, start: i }));
+  assert.equal(N.planNotifications(notif({ wallets: banyak }, { lowAt: 50000 }), PAGI)[0].body, 'A, B, C dan 2 lainnya di bawah Rp 50.000');
+  assert.deepEqual(N.planNotifications(notif({ wallets }, { lowAt: 0 }), PAGI), []);
+  assert.deepEqual(N.planNotifications(notif({ wallets }, { lowAt: 50000, nLow: false }), PAGI), []);
+});
+
+t('catat harian pukul 20:00 dan cadangan tiap 7 hari', () => {
+  const tx = [{ id: 't', type: 'in', amount: 1, wallet: 'w', date: '2026-12-01' }];
+  const p = N.planNotifications(notif({ tx }, { nDaily: true, nBackup: true, lastBackup: '2026-12-16' }), new Date(2026, 11, 20, 21, 0));
+  assert.deepEqual(ringkas(p), [['daily', 'Catat keuangan hari ini', 12, 21, 20], ['backup', 'Cadangkan catatanmu', 12, 23, 19]]);
+  assert.equal(p[0].every, 'day');
+  const lama = N.planNotifications(notif({ tx }, { nBackup: true, lastBackup: '2026-11-01' }), new Date(2026, 11, 20, 21, 0));
+  assert.deepEqual(ringkas(lama).map(x => [x[2], x[3]]), [[12, 27]], 'kelipatan 7 hari berikutnya');
+  const belum = N.planNotifications(notif({ tx }, { nBackup: true }), PAGI);
+  assert.deepEqual(ringkas(belum).map(x => [x[2], x[3]]), [[12, 22]], 'belum pernah: dihitung dari tanggal mulai (1 Des)');
+  assert.deepEqual(N.planNotifications(notif({}, { nBackup: true }), PAGI), [], 'tanpa catatan tidak perlu cadangan');
+});
+
+t('nominal disembunyikan di notifikasi', () => {
+  const s = notif({ wallets: [{ id: 'a', name: 'Tunai', start: 10 }], recurring: [tagihan('r1', 'Netflix', '2026-12-22'), tagihan('r2', 'Listrik', '2026-12-01')], debts: [{ id: 'd1', kind: 'utang', person: 'Budi', amount: 123456, date: '2026-12-01', due: '2026-12-25' }, { id: 'd2', kind: 'piutang', person: 'Sari', amount: 654321, date: '2026-12-01', due: '2026-12-05' }] }, { hide: true, lowAt: 50000 });
+  const p = N.planNotifications(s, PAGI);
+  assert.equal(p.length, 7);
+  for (const x of p) assert.ok(!/Rp|186|123|654|50\.000/.test(x.title + ' ' + x.body), 'bocor: ' + x.title + ' | ' + x.body);
+  assert.equal(p.find(x => x.kind === 'low').body, 'Tunai di bawah batas');
+});
+
+t('mati bila nOn salah', () => {
+  const s = notif({ recurring: [tagihan('r1', 'Netflix', '2026-12-22')] }, { nOn: false, nDaily: true });
+  assert.deepEqual(N.planNotifications(s, PAGI), []);
+});
+
+t('id notifikasi stabil, positif 31 bit, dan unik', () => {
+  const s = notif({ wallets: [{ id: 'a', name: 'Tunai', start: 10 }], recurring: [tagihan('r1', 'Netflix', '2026-12-22'), tagihan('r2', 'Wifi', '2026-12-22')] }, { lowAt: 50000, nDaily: true });
+  const a = N.planNotifications(s, PAGI).map(x => x.id), b = N.planNotifications(s, PAGI).map(x => x.id);
+  assert.deepEqual(a, b);
+  assert.equal(new Set(a).size, a.length);
+  for (const id of [...a, N.SAMPLE_ID]) assert.ok(Number.isInteger(id) && id > 0 && id < 2147483648, String(id));
+  assert.ok(!a.includes(N.SAMPLE_ID));
+});
+
+t('data lama mendapat notifikasi mati dan pilihan bawaan', () => {
+  mem.clear();
+  mem.set(S.KEY, JSON.stringify({ v: 2, wallets: [], tx: [], settings: { theme: 'auto', hide: false, lastBackup: '', onboarded: true } }));
+  S.load();
+  const { nOn, nBills, nDebts, nLow, nDaily, nBackup } = st().settings;
+  assert.deepEqual([nOn, nBills, nDebts, nLow, nDaily, nBackup], [false, true, true, true, false, true]);
+});
+
+// plugin tiruan untuk sinkron jadwal
+function tiruan(display = 'granted', minta = display) {
+  const calls = [], tunggu = () => new Promise(r => setTimeout(r, 1));
+  const ln = {
+    getPending: async () => { await tunggu(); return { notifications: [{ id: 5 }, { id: N.SAMPLE_ID }] }; },
+    cancel: async o => { calls.push(['cancel', o.notifications.map(n => n.id)]); },
+    checkPermissions: async () => ({ display }),
+    requestPermissions: async () => { calls.push(['request']); return { display: minta }; },
+    createChannel: async c => { calls.push(['channel', c.id]); },
+    schedule: async o => { await tunggu(); calls.push(['schedule', o.notifications]); }
+  };
+  globalThis.window = { Capacitor: { Plugins: { LocalNotifications: ln } } };
+  return calls;
+}
+const DUA = () => notif({ recurring: [tagihan('r1', 'Netflix', '2026-12-22')] });
+
+await ta('sinkron membatalkan yang lama lalu menjadwalkan ulang', async () => {
+  const calls = tiruan();
+  assert.deepEqual(await N.syncNotifications(DUA(), PAGI), { ok: true, scheduled: 2 });
+  assert.deepEqual(calls.map(c => c[0]), ['cancel', 'channel', 'schedule']);
+  assert.deepEqual(calls[0][1], [5], 'contoh yang menunggu tidak ikut dibatalkan');
+  const n = calls[2][1][0];
+  assert.equal(n.channelId, 'bukukas'); assert.equal(n.smallIcon, 'ic_stat_bukukas');
+  assert.ok(n.schedule.at instanceof Date && n.schedule.allowWhileIdle);
+  const c2 = tiruan();
+  await N.syncNotifications(notif({}, { nDaily: true }), PAGI);
+  assert.deepEqual(c2[2][1][0].schedule, { on: { hour: 20, minute: 0 }, allowWhileIdle: true });
+  const c3 = tiruan();
+  assert.deepEqual(await N.syncNotifications(notif({ recurring: [tagihan('r1', 'Netflix', '2026-12-22')] }, { nOn: false }), PAGI), { ok: true, scheduled: 0 });
+  assert.deepEqual(c3.map(c => c[0]), ['cancel'], 'dimatikan: hanya membatalkan');
+});
+
+await ta('sinkron berurutan, tidak saling menyela', async () => {
+  const calls = tiruan();
+  await Promise.all([N.syncNotifications(DUA(), PAGI), N.syncNotifications(DUA(), PAGI)]);
+  assert.deepEqual(calls.map(c => c[0]), ['cancel', 'channel', 'schedule', 'cancel', 'channel', 'schedule']);
+});
+
+await ta('izin ditolak: tidak menjadwalkan dan melaporkan alasan', async () => {
+  const calls = tiruan('denied');
+  assert.deepEqual(await N.syncNotifications(DUA(), PAGI), { ok: false, scheduled: 0, reason: 'denied' });
+  assert.ok(!calls.some(c => c[0] === 'schedule'));
+  assert.equal(await N.enableNotifications(), 'denied');
+  tiruan('prompt', 'granted');
+  assert.equal(await N.enableNotifications(), 'granted');
+  assert.equal(await N.sendSample(PAGI), 'denied', 'contoh butuh izin yang sudah diberikan');
+  const c2 = tiruan();
+  assert.equal(await N.sendSample(PAGI), 'ok');
+  assert.equal(c2.at(-1)[1][0].id, N.SAMPLE_ID);
+});
+
+await ta('web: tidak melakukan apa pun', async () => {
+  assert.deepEqual(await N.syncNotifications(DUA(), PAGI), { ok: false, scheduled: 0, reason: 'unsupported' });
+  assert.equal(await N.enableNotifications(), 'unsupported');
+  assert.equal(await N.sendSample(PAGI), 'unsupported');
 });
 
 console.log(`\n${ok} kelompok uji lulus` + (process.exitCode ? ', ada yang gagal' : ''));

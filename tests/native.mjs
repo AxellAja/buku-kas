@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { prepare, shellFiles } from '../native/prepare.mjs';
-import { patchAndroid } from '../native/patch-android.mjs';
+import { patchAndroid, missing } from '../native/patch-android.mjs';
 import { APPS } from '../js/apps.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -45,7 +45,7 @@ t('prepare menyalin persis berkas di SHELL sw.js dan tidak membawa tes atau alat
 t('patch: nomor versi, lint, tema, warna, dan ikon', () => {
   const { a, res } = fakeAndroid();
   const done = patchAndroid(a, opts);
-  assert.deepEqual(done, ['versi', 'lint', 'tema', 'warna', 'ikon', 'plugin', 'queries']);
+  assert.deepEqual(done, ['versi', 'lint', 'tema', 'warna', 'ikon', 'plugin', 'queries', 'res', 'izin']);
   const g = rd(join(a, 'app/build.gradle'));
   assert.match(g, /versionCode 42\b/); assert.match(g, /versionName "1\.2\.3"/);
   assert.match(g, /lint \{\s+checkReleaseBuilds false\s+abortOnError false\s+\}/);
@@ -99,6 +99,26 @@ t('patch: plugin Buku Kas disalin dan didaftarkan sebelum aplikasi dimulai', () 
   const daftar = main.indexOf('registerPlugin(BukuKasPlugin.class);'), mulai = main.indexOf('super.onCreate(');
   assert.ok(daftar > 0 && mulai > daftar, 'registerPlugin harus sebelum super.onCreate');
   assert.ok(seimbang(plugin) && seimbang(main), 'kurung Java tidak seimbang');
+  assert.match(plugin, /catch \(RuntimeException \w+\) \{\s*call\.reject\(/, 'galat lain saat membuka aplikasi harus dikembalikan sebagai penolakan');
+});
+
+t('patch: ikon dan izin notifikasi terpasang tanpa penggandaan', () => {
+  const { a, res, manifest } = fakeAndroid();
+  patchAndroid(a, opts); patchAndroid(a, opts);
+  const icon = rd(join(res, 'drawable/ic_stat_bukukas.xml'));
+  assert.match(icon, /^<\?xml[^>]*\?>\s*<vector /, 'ikon notifikasi harus gambar vektor');
+  assert.equal(count(icon, /<vector\b/g), 1); assert.equal(count(icon, /<\/vector>/g), 1);
+  for (const c of icon.match(/#[0-9A-Fa-f]{6,8}/g)) assert.equal(c.toUpperCase(), '#FFFFFFFF', 'ikon notifikasi hanya boleh putih (Android memakai alfanya saja)');
+  const m = rd(manifest);
+  for (const p of ['INTERNET', 'POST_NOTIFICATIONS', 'RECEIVE_BOOT_COMPLETED']) assert.equal(count(m, new RegExp('android:name="android.permission.' + p + '"', 'g')), 1, p);
+  assert.ok(m.indexOf('RECEIVE_BOOT_COMPLETED') < m.indexOf('</manifest>'));
+});
+
+t('patch: skrip mengetahui bagian wajib yang belum terpasang', () => {
+  const { a } = fakeAndroid();
+  assert.equal(missing(a).length, 3, 'sebelum ditambal: MainActivity, manifest, ikon');
+  patchAndroid(a, opts);
+  assert.deepEqual(missing(a), []);
 });
 
 t('patch: semua aplikasi uang didaftarkan di <queries> supaya terlihat di Android 11 ke atas', () => {

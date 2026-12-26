@@ -60,7 +60,7 @@ t('pembungkus Android: konfigurasi, kunci tanda tangan, dan alur kerja konsisten
   assert.ok(!/--ks-pass pass:|--key-pass pass:/.test(wf), 'kata sandi kunci tidak boleh tertulis di alur kerja');
   assert.ok(wf.includes('contents: write'), 'perlu izin menulis untuk membuat rilis');
   const deps = JSON.parse(rd('native/package.json')).dependencies;
-  for (const d of ['@capacitor/core', '@capacitor/cli', '@capacitor/android', '@capacitor/filesystem', '@capacitor/share']) assert.ok(deps[d], d);
+  for (const d of ['@capacitor/core', '@capacitor/cli', '@capacitor/android', '@capacitor/filesystem', '@capacitor/share', '@capacitor/local-notifications']) assert.ok(deps[d], d);
 });
 t('tidak ada kunci tanda tangan atau rahasia di dalam repo', () => {
   const bad = [], walk = d => { for (const e of readdirSync(join(root, d), { withFileTypes: true })) {

@@ -19,8 +19,17 @@ const ok = (c, m) => { if (c) console.log('ok   ' + m); else { fails++; console.
     window.__calls = []; window.__mode = 'ok';
     const Filesystem = { writeFile: async o => { window.__calls.push(['writeFile', o]); return { uri: 'file:///data/user/0/com.axellaja.bukukas/cache/' + o.path }; } };
     const Share = { share: async o => { window.__calls.push(['share', o]); if (window.__mode === 'cancel') throw new Error('Share canceled'); if (window.__mode === 'fail') throw new Error('boom'); return {}; } };
-    const BukuKas = { openApp: async o => { window.__calls.push(['openApp', o]); return { opened: window.__mode !== 'none' }; } };
-    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { Filesystem, Share, BukuKas } };
+    const BukuKas = { openApp: async o => { window.__calls.push(['openApp', o]); if (window.__mode === 'fail') throw new Error('boom'); return { opened: window.__mode !== 'none' }; } };
+    window.__ln = []; window.__pending = []; window.__perm = 'prompt'; window.__grant = 'denied';
+    const LocalNotifications = {
+      getPending: async () => ({ notifications: window.__pending.map(id => ({ id })) }),
+      cancel: async o => { window.__ln.push(['cancel', o.notifications]); window.__pending = window.__pending.filter(id => !o.notifications.some(n => n.id === id)); },
+      checkPermissions: async () => ({ display: window.__perm }),
+      requestPermissions: async () => { window.__ln.push(['request']); window.__perm = window.__grant; return { display: window.__perm }; },
+      createChannel: async () => {},
+      schedule: async o => { window.__ln.push(['schedule', o]); window.__pending.push(...o.notifications.map(n => n.id)); }
+    };
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { Filesystem, Share, BukuKas, LocalNotifications } };
   });
   const page = await ctx.newPage();
   const errs = [];
@@ -103,11 +112,49 @@ const ok = (c, m) => { if (c) console.log('ok   ' + m); else { fails++; console.
   await page.waitForTimeout(100);
   ok((await appsOpened()).join() === 'com.gojek.gopay,com.gojek.app', 'paket cadangan dicoba: ' + (await appsOpened()).join());
   ok((await toast()) === 'GoPay belum terpasang di ponsel ini', 'belum terpasang diberi tahu: ' + await toast());
+  await page.evaluate(() => { window.__mode = 'fail'; });
+  await page.click('[data-act="rc-open"]');
+  await page.waitForTimeout(100);
+  ok((await toast()) === 'GoPay belum bisa dibuka dari sini', 'galat saat membuka diberi tahu: ' + await toast());
+  await page.evaluate(() => { window.__mode = 'ok'; });
   await page.click('[data-act="sheet-close"].tbtn');
   await page.waitForSelector('#sheet', { state: 'hidden' });
   await bukaCocok('Tunai');
   ok((await tombolBuka()) === '', 'dompet tunai tidak menawarkan aplikasi');
   await page.click('[data-act="sheet-close"].tbtn');
+
+  // pengingat lewat notifikasi HP: izin ditolak lalu diberikan, jadwal dipasang ulang, contoh, dimatikan
+  try {
+    page.setDefaultTimeout(4000);
+    const ln = () => page.evaluate(() => window.__ln);
+    const dijadwalkan = () => page.evaluate(() => window.__ln.filter(c => c[0] === 'schedule').flatMap(c => c[1].notifications.map(n => n.title)));
+    await page.click('#startBtn'); await page.click('[data-act="go"][data-v="settings"]');
+    await page.waitForSelector('.page-h h2');
+    ok(!(await page.isChecked('#nOn')), 'notifikasi awalnya mati');
+    ok((await page.locator('[data-act="n-sample"]').count()) === 0, 'pilihan dan contoh baru muncul sesudah dinyalakan');
+    await page.click('#nOn');
+    await page.waitForTimeout(200);
+    ok((await ln()).some(c => c[0] === 'request'), 'menyalakan notifikasi meminta izin');
+    ok(!(await page.isChecked('#nOn')), 'izin ditolak: saklar kembali mati');
+    ok((await toast()).startsWith('Izin notifikasi ditolak'), 'izin ditolak diberi tahu: ' + await toast());
+    await page.evaluate(() => { window.__grant = 'granted'; window.__perm = 'prompt'; });
+    await page.click('#nOn');
+    await page.waitForTimeout(200);
+    ok(await page.isChecked('#nOn'), 'izin diberikan: notifikasi menyala');
+    ok((await toast()) === 'Notifikasi dinyalakan', 'toast: ' + await toast());
+    await page.check('input[data-key="nDaily"]');
+    await page.waitForFunction(() => window.__ln.some(c => c[0] === 'schedule' && c[1].notifications.some(n => n.title === 'Catat keuangan hari ini')), null, { timeout: 6000 });
+    ok(true, 'pilihan berubah: jadwal dipasang ulang');
+    await page.click('[data-act="n-sample"]');
+    await page.waitForTimeout(200);
+    ok((await dijadwalkan()).includes('Contoh pengingat'), 'contoh dijadwalkan');
+    ok((await toast()) === 'Contoh dikirim, muncul beberapa detik lagi', 'toast contoh: ' + await toast());
+    await page.uncheck('#nOn');
+    await page.waitForFunction(() => window.__pending.length <= 1, null, { timeout: 6000 }); // tersisa paling banyak contoh
+    ok((await toast()) === 'Notifikasi dimatikan', 'toast: ' + await toast());
+    ok((await page.locator('input[data-key="nDaily"]').count()) === 0, 'pilihan disembunyikan saat mati');
+    await page.click('[data-act="page-back"]');
+  } catch (e) { ok(false, 'alur notifikasi: ' + e.message.split('\n')[0]); }
 
   ok(errs.length === 0, 'tidak ada galat konsol' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close(); await s.close();

@@ -11,7 +11,7 @@ const blank = () => ({
   wallets: [], goals: [], tx: [], budgets: {}, recurring: [], debts: [], assets: [],
   cats: { out: [], in: [] },
   rules: { incomePct: 0, incomeGoal: '', roundTo: 0, roundGoal: '' },
-  settings: { theme: 'auto', hide: false, lastBackup: '', onboarded: false, lowAt: 0 }
+  settings: { theme: 'auto', hide: false, lastBackup: '', onboarded: false, lowAt: 0, nOn: false, nBills: true, nDebts: true, nLow: true, nDaily: false, nBackup: true }
 });
 let S = blank(), ver = 0, demoOn = false, realKeep = null, memOnly = false, loadError = '';
 const subs = new Set();

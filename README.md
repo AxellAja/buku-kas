@@ -26,6 +26,7 @@ Ada dua tema retro: **Klasik** (abu-abu perak, teal, dan bilah judul biru ala Wi
 - **Riwayat** dengan pencarian dan filter jenis, dompet, dan kategori.
 - **Urungkan hapus**: menghapus perlu dua ketukan, lalu pemberitahuan menawarkan tombol **Urungkan** (juga Ctrl atau Cmd+Z) untuk transaksi, target, tagihan, utang, aset, dan anggaran yang dikosongkan.
 - **Pengingat** di Beranda: tagihan dan utang yang segera jatuh tempo, saldo dompet yang menipis, anggaran hampir habis, dan cadangan data yang sudah lama. Batas saldo menipis diatur di Pengaturan, bagian **Pengingat** (kosong berarti mati). Tombol **Lihat** membuka dompetnya, tempat saldonya bisa langsung dicocokkan.
+- **Notifikasi ponsel** (aplikasi Android): nyalakan di Pengaturan, bagian **Pengingat**. Pengingat muncul H-1 dan hari-H pukul 09.00 untuk tagihan yang tidak dicatat otomatis serta utang dan piutang, keesokan paginya bila ada yang terlambat atau saldo di bawah batas, pukul 20.00 untuk mengingatkan mencatat (pilihan), dan tiap 7 hari untuk cadangan. Nominal tidak ditampilkan bila *Sembunyikan semua angka* aktif.
 - **Cadangan dan pulihkan** lewat berkas JSON, tombol sembunyikan angka, dan data contoh untuk mencoba.
 
 ## Pasang dan pakai offline
@@ -43,7 +44,7 @@ Di Android, tekan lama ikon aplikasi untuk pintasan **Catat transaksi**.
 
 ## Aplikasi Android (APK)
 
-Selain versi web, ada file **APK** untuk dipasang seperti aplikasi biasa. Isinya sama dengan versi web, tetapi semua berkas ada di dalam aplikasi, jadi tidak perlu GitHub Pages dan tidak butuh internet sama sekali.
+Selain versi web, ada file **APK** untuk dipasang seperti aplikasi biasa. Isinya sama dengan versi web, ditambah tombol buka aplikasi bank atau e-wallet dan notifikasi. Semua berkas ada di dalam aplikasi, jadi tidak perlu GitHub Pages dan tidak butuh internet sama sekali.
 
 1. Di HP, buka https://github.com/AxellAja/buku-kas/releases/latest lalu unduh **Buku-Kas.apk**.
 2. Buka berkas yang terunduh. Kalau Android menanyakan, izinkan pemasangan dari sumber itu (browser atau aplikasi Berkas). Kalau Play Protect memperingatkan karena aplikasinya tidak dari Play Store, pilih pasang saja.
@@ -62,6 +63,7 @@ Catatan:
     ```
 
     Lalu di GitHub buka **Settings**, **Secrets and variables**, **Actions**, dan buat dua secret: `ANDROID_KEYSTORE_BASE64` (hasil `base64` tadi) dan `ANDROID_KEYSTORE_PASSWORD` (kata sandi yang kamu pilih, dipakai untuk keystore dan kuncinya). Simpan `bukukas.p12` beserta kata sandinya di tempat aman dan jangan di-commit (`.gitignore` dan tes menjaganya). Kalau berkas ini hilang, APK baru tidak bisa dipasang di atas yang lama. Pindah dari kunci sementara ke kunci tetap butuh hapus dan pasang ulang satu kali.
+- Notifikasi dibuat ponsel sendiri, tanpa internet. Saat dinyalakan, Android 13 ke atas meminta izin; pengingatnya memakai saluran **Pengingat**. Jadwalnya disusun ulang setiap data berubah atau aplikasi dibuka, jadi buka sesekali. Penghemat baterai bisa menundanya. Kalau tidak muncul, periksa Pengaturan Android, bagian Aplikasi, Buku Kas, Notifikasi.
 - Data APK **terpisah** dari data versi web di browser. Untuk pindah, simpan cadangan di salah satunya lalu pulihkan di yang lain.
 - Tombol **Simpan cadangan** dan **Ekspor CSV** membuka lembar bagikan Android. Pilih Drive, Berkas, atau kirim ke dirimu sendiri lewat WhatsApp atau email. Untuk memulihkan, pilih berkas cadangan lewat tombol **Pulihkan**.
 - Alamat aplikasi di dalam APK (`https://localhost`) jangan diubah (`server.androidScheme` di `native/capacitor.config.json`), karena data tersimpan per alamat.
@@ -120,12 +122,12 @@ index.html            kerangka halaman
 sw.js                 service worker (simpan semua berkas untuk offline)
 manifest.webmanifest  data pemasangan aplikasi
 css/                  retro.css (tema dan komponen), app.css (tata letak layar)
-js/                   store, calc, parse (catat cepat), tampilan per layar
+js/                   store, calc, parse (catat cepat), notify (jadwal notifikasi), tampilan per layar
 fonts/                huruf bitmap dan teks, beserta lisensinya
 icons/                ikon aplikasi
 tests/                tes logika, daftar offline, pembungkus Android, dan browser
 tools/                pembuat ikon
-native/               pembungkus Android (Capacitor): konfigurasi, ikon, skrip, dan kode Java di android-src/
+native/               pembungkus Android (Capacitor): konfigurasi, ikon, skrip, serta kode Java dan gambar di android-src/
 .github/workflows/    android.yml: membangun dan menerbitkan APK
 ```
 

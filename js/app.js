@@ -11,6 +11,7 @@ import * as report from './view-report.js';
 import * as pages from './view-pages.js';
 import * as settings from './view-settings.js';
 import { ENV } from './env.js';
+import { syncNotifications } from './notify.js';
 
 let reg = null, deferred = null, updateRequested = false, errDismissed = false;
 
@@ -151,7 +152,7 @@ function wire() {
   window.addEventListener('storage', e => { if (e.key === store.KEY && !store.isDemo()) store.reloadFromStorage(); });
   window.addEventListener('online', chrome);
   window.addEventListener('offline', chrome);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); planReminders(0); });
   const mq = matchMedia('(prefers-color-scheme: dark)');
   if (mq.addEventListener) mq.addEventListener('change', applyTheme);
 }
@@ -163,6 +164,14 @@ function tick() {
   if (n) toast(n + ' transaksi berulang dicatat otomatis');
   const t = today();
   if (t !== lastDay) { lastDay = t; render(); }
+}
+
+// Notifikasi Android dipasang ulang sesaat sesudah data berubah, juga saat aplikasi dibuka atau ditinggalkan.
+let remindT = 0;
+function planReminders(delay = 1500) {
+  if (!ENV.native) return;
+  clearTimeout(remindT);
+  remindT = setTimeout(() => { if (!store.isDemo()) syncNotifications(store.state()); }, delay);
 }
 
 // ---------- offline dan pemasangan ----------
@@ -202,11 +211,13 @@ function boot() {
   setRender(render);
   initNav();
   store.subscribe(render);
+  store.subscribe(() => planReminders());
   wire();
   const n = store.runAuto();
   render();
   if (n) toast(n + ' transaksi berulang dicatat otomatis');
   setInterval(tick, 60000);
+  planReminders(0);
   initSW();
   // Pintasan "Catat" dari ikon aplikasi: alamat berakhiran ?add=1
   if (new URLSearchParams(location.search).get('add') === '1') {

@@ -1,8 +1,8 @@
 // Menyesuaikan proyek Android hasil `npx cap add android` supaya cocok untuk Buku Kas:
 // nomor versi, warna, ikon peluncur, layar pembuka, tema bilah status, plugin Android milik Buku Kas
-// (sumbernya di android-src/), dan daftar aplikasi yang boleh dibuka.
+// (sumbernya di android-src/), ikon dan izin notifikasi, dan daftar aplikasi yang boleh dibuka.
 // Perubahan tampilan bersifat opsional: kalau berkas bawaan Capacitor berbeda dari dugaan, perubahan itu
-// dilewati. Plugin dan daftar aplikasi wajib terpasang; kalau tidak, skrip berhenti dengan galat.
+// dilewati. Plugin, daftar aplikasi, dan ikon notifikasi wajib terpasang; kalau tidak, skrip berhenti.
 // Jalankan dari folder native/: node patch-android.mjs   (nomor versi dari env VERSION_CODE)
 import { readFileSync, writeFileSync, existsSync, readdirSync, copyFileSync, rmSync, statSync, mkdirSync } from 'node:fs';
 import { join, dirname, extname, basename } from 'node:path';
@@ -10,7 +10,15 @@ import { fileURLToPath } from 'node:url';
 import { APPS } from '../js/apps.js';
 
 const TEAL = '#008080', TEAL_DARK = '#005F5F', NAVY = '#000080';
-const SOURCES = join(dirname(fileURLToPath(import.meta.url)), 'android-src', 'java');
+const SRC = join(dirname(fileURLToPath(import.meta.url)), 'android-src');
+const files = (dir, base = '') => readdirSync(join(dir, base), { withFileTypes: true })
+  .flatMap(e => e.isDirectory() ? files(dir, join(base, e.name)) : [join(base, e.name)]);
+// Berkas Java Buku Kas dan tempatnya di proyek Android, sesuai nama paket di berkasnya.
+const javaSources = androidDir => readdirSync(join(SRC, 'java')).map(f => {
+  const text = readFileSync(join(SRC, 'java', f), 'utf8'), pkg = /^package\s+([\w.]+);/m.exec(text)[1];
+  return { text, dest: join(androidDir, 'app', 'src', 'main', 'java', ...pkg.split('.'), f) };
+});
+const mainActivity = sources => sources.find(x => basename(x.dest) === 'MainActivity.java').dest;
 
 function edit(file, fn) {
   if (!existsSync(file)) return false;
@@ -75,12 +83,9 @@ export function patchAndroid(androidDir, { versionCode = 1, versionName = '1.0.0
     done.push('ikon');
   }
 
-  // 5. Kode Java Buku Kas, ditaruh sesuai nama paketnya. Hanya bila MainActivity bawaan memang ada di sana.
-  const sources = readdirSync(SOURCES).map(f => {
-    const text = readFileSync(join(SOURCES, f), 'utf8'), pkg = /^package\s+([\w.]+);/m.exec(text)[1];
-    return { text, dest: join(androidDir, 'app', 'src', 'main', 'java', ...pkg.split('.'), f) };
-  });
-  if (existsSync(sources.find(x => basename(x.dest) === 'MainActivity.java').dest)) {
+  // 5. Kode Java Buku Kas. Hanya bila MainActivity bawaan memang ada di tempat yang diharapkan.
+  const sources = javaSources(androidDir), isApp = existsSync(mainActivity(sources));
+  if (isApp) {
     const changed = sources.filter(x => !existsSync(x.dest) || readFileSync(x.dest, 'utf8') !== x.text);
     for (const x of changed) put(x.dest, x.text);
     if (changed.length) done.push('plugin');
@@ -88,16 +93,33 @@ export function patchAndroid(androidDir, { versionCode = 1, versionName = '1.0.0
 
   // 6. Android 11 ke atas menyembunyikan aplikasi lain, kecuali namanya didaftarkan di sini.
   const queries = '    <!-- bukukas:queries -->\n    <queries>\n' + APPS.flatMap(a => a.pkgs).map(p => '        <package android:name="' + p + '" />\n').join('') + '    </queries>\n';
-  if (edit(join(androidDir, 'app', 'src', 'main', 'AndroidManifest.xml'), s => s.includes('<!-- bukukas:queries -->')
+  const manifest = join(androidDir, 'app', 'src', 'main', 'AndroidManifest.xml');
+  if (edit(manifest, s => s.includes('<!-- bukukas:queries -->')
     ? s.replace(/[ \t]*<!-- bukukas:queries -->[\s\S]*?<\/queries>\n/, queries)
     : s.replace('</manifest>', queries + '</manifest>'))) done.push('queries');
+
+  // 7. Berkas res milik Buku Kas (ikon notifikasi).
+  if (isApp) {
+    const copied = files(join(SRC, 'res')).filter(f => {
+      const to = join(res, f), text = readFileSync(join(SRC, 'res', f), 'utf8');
+      if (existsSync(to) && readFileSync(to, 'utf8') === text) return false;
+      put(to, text); return true;
+    });
+    if (copied.length) done.push('res');
+  }
+
+  // 8. Izin notifikasi pengingat (plugin notifikasi juga mendeklarasikannya; di sini dipastikan ada).
+  if (edit(manifest, s => {
+    const perlu = ['POST_NOTIFICATIONS', 'RECEIVE_BOOT_COMPLETED'].filter(p => !s.includes('"android.permission.' + p + '"'));
+    return s.replace('</manifest>', perlu.map(p => '    <uses-permission android:name="android.permission.' + p + '" />\n').join('') + '</manifest>');
+  })) done.push('izin');
   return done;
 }
 
-// Berkas yang wajib sudah berubah. Dipakai saat dijalankan dari baris perintah.
-function missing(androidDir) {
+// Bagian wajib yang belum terpasang. Dipakai saat dijalankan dari baris perintah.
+export function missing(androidDir) {
   const main = join(androidDir, 'app', 'src', 'main');
-  return [[join(main, 'java', 'com', 'axellaja', 'bukukas', 'MainActivity.java'), 'registerPlugin(BukuKasPlugin.class)'], [join(main, 'AndroidManifest.xml'), '<queries>']]
+  return [[mainActivity(javaSources(androidDir)), 'registerPlugin(BukuKasPlugin.class)'], [join(main, 'AndroidManifest.xml'), '<!-- bukukas:queries -->'], [join(main, 'res', 'drawable', 'ic_stat_bukukas.xml'), '<vector']]
     .filter(([f, s]) => !existsSync(f) || !readFileSync(f, 'utf8').includes(s)).map(([f]) => f);
 }
 
@@ -110,5 +132,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const done = patchAndroid(androidDir, { versionCode: code, versionName: pkg.version, iconsDir: join(here, 'icons') });
   console.log('Penyesuaian Android (versi ' + pkg.version + ', kode ' + code + '): ' + (done.join(', ') || 'tidak ada'));
   const gagal = missing(androidDir);
-  if (gagal.length) { console.error('Plugin Android atau daftar aplikasi tidak terpasang (templat Capacitor berubah?): ' + gagal.join(', ')); process.exit(1); }
+  if (gagal.length) { console.error('Plugin Android, daftar aplikasi, atau ikon notifikasi tidak terpasang (templat Capacitor berubah?): ' + gagal.join(', ')); process.exit(1); }
 }
