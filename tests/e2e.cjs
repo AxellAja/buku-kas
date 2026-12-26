@@ -381,6 +381,19 @@ const eq = (a, b, m) => ok(a === b, m + (a === b ? '' : `  (dapat: ${JSON.string
       eq(await txt('#toast'), 'Peringatan saldo menipis dimatikan', 'Enter menyimpan, batas kosong mematikan');
       await keBeranda();
       eq(await p4.locator('#view .rem').count(), 0, 'sesudah dimatikan peringatan hilang');
+      // nama dompet panjang di layar 320 px: tag "Menipis" tidak boleh ikut terpotong
+      await p4.setViewportSize({ width: 320, height: 700 });
+      await p4.click('button.row[data-act="w-new"]');
+      await p4.fill('#wName', 'BCA tabungan utama');
+      await p4.click('[data-act="w-save"]');
+      await p4.waitForSelector('#sheet', { state: 'hidden' });
+      await keAturan();
+      await p4.fill('#setLow', '50000');
+      await p4.click('[data-act="low-save"]');
+      await keBeranda();
+      ok((await p4.locator('#view .rem', { hasText: 'BCA tabungan utama' }).count()) === 1, 'dompet bernama panjang ikut diingatkan');
+      const hilang = await p4.evaluate(() => [...document.querySelectorAll('#view .rem .m b .tag')].filter(t => t.getBoundingClientRect().right > t.parentElement.getBoundingClientRect().right + 0.5).map(t => t.parentElement.textContent));
+      eq(hilang.join(' | '), '', 'tag Pengingat utuh walau nama panjang');
     } catch (e) { ok(false, 'alur saldo menipis: ' + e.message.split('\n')[0]); }
     await c4.close();
   }
