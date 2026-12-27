@@ -26,7 +26,7 @@ Ada dua tema retro: **Klasik** (abu-abu perak, teal, dan bilah judul biru ala Wi
 - **Riwayat** dengan pencarian dan filter jenis, dompet, dan kategori.
 - **Urungkan hapus**: menghapus perlu dua ketukan, lalu pemberitahuan menawarkan tombol **Urungkan** (juga Ctrl atau Cmd+Z) untuk transaksi, target, tagihan, utang, aset, dan anggaran yang dikosongkan.
 - **Pengingat** di Beranda: tagihan dan utang yang segera jatuh tempo, saldo dompet yang menipis, anggaran hampir habis, dan cadangan data yang sudah lama. Batas saldo menipis diatur di Pengaturan, bagian **Pengingat** (kosong berarti mati). Tombol **Lihat** membuka dompetnya, tempat saldonya bisa langsung dicocokkan.
-- **Notifikasi ponsel** (aplikasi Android): nyalakan di Pengaturan, bagian **Pengingat**. Pengingat muncul H-1 dan hari-H pukul 09.00 untuk tagihan yang tidak dicatat otomatis serta utang dan piutang, keesokan paginya bila ada yang terlambat atau saldo di bawah batas, pukul 20.00 untuk mengingatkan mencatat (pilihan), dan tiap 7 hari untuk cadangan. Nominal tidak ditampilkan bila *Sembunyikan semua angka* aktif.
+- **Notifikasi ponsel** (aplikasi Android): nyalakan di Pengaturan, bagian **Pengingat**. Pengingat muncul H-1 dan hari-H pukul 09.00 untuk tagihan dan pemasukan berulang yang tidak dicatat otomatis serta utang dan piutang, pada pukul 09.00 terdekat bila ada yang terlambat atau saldo di bawah batas, pukul 20.00 untuk mengingatkan mencatat (pilihan), dan tiap 7 hari untuk cadangan. Nominal tidak ditampilkan bila *Sembunyikan semua angka* aktif.
 - **Cadangan dan pulihkan** lewat berkas JSON, tombol sembunyikan angka, dan data contoh untuk mencoba.
 
 ## Pasang dan pakai offline
