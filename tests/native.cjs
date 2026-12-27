@@ -19,7 +19,8 @@ const ok = (c, m) => { if (c) console.log('ok   ' + m); else { fails++; console.
     window.__calls = []; window.__mode = 'ok';
     const Filesystem = { writeFile: async o => { window.__calls.push(['writeFile', o]); return { uri: 'file:///data/user/0/com.axellaja.bukukas/cache/' + o.path }; } };
     const Share = { share: async o => { window.__calls.push(['share', o]); if (window.__mode === 'cancel') throw new Error('Share canceled'); if (window.__mode === 'fail') throw new Error('boom'); return {}; } };
-    const BukuKas = { openApp: async o => { window.__calls.push(['openApp', o]); if (window.__mode === 'fail') throw new Error('boom'); return { opened: window.__mode !== 'none' }; } };
+    window.__widget = [];
+    const BukuKas = { openApp: async o => { window.__calls.push(['openApp', o]); if (window.__mode === 'fail') throw new Error('boom'); return { opened: window.__mode !== 'none' }; }, setWidgetData: async o => { window.__widget.push(JSON.parse(o.json)); } };
     window.__ln = []; window.__pending = []; window.__perm = 'prompt'; window.__grant = 'denied';
     const LocalNotifications = {
       getPending: async () => ({ notifications: window.__pending.map(id => ({ id })) }),
@@ -55,12 +56,28 @@ const ok = (c, m) => { if (c) console.log('ok   ' + m); else { fails++; console.
   await page.click('[data-act="q-save"]');
   await page.waitForTimeout(150);
 
+  // widget: potret dikirim sesudah mencatat, dan saklar di Pengaturan menyembunyikan saldo
+  const potret = () => page.evaluate(() => window.__widget.at(-1) || {});
+  try {
+    await page.waitForFunction(() => (window.__widget.at(-1) || {}).total === 'Rp 482.000', null, { timeout: 4000 });
+    ok(true, 'potret widget memuat saldo sesudah mencatat');
+  } catch (e) { ok(false, 'potret widget sesudah mencatat: ' + JSON.stringify(await potret())); }
+
   // pengaturan
   await page.click('#startBtn'); await page.click('[data-act="go"][data-v="settings"]');
   await page.waitForSelector('.page-h h2');
   const txt = nb(await page.locator('#view').innerText());
   ok(txt.includes('Ini aplikasi Android'), 'pengaturan menjelaskan ini aplikasi Android');
   ok(!txt.includes('Cek pembaruan') && !txt.includes('Penyimpanan permanen') && !txt.includes('Pasang aplikasi'), 'tombol khusus browser tidak muncul');
+  try {
+    ok(await page.isChecked('#setWBal'), 'saldo di widget menyala secara bawaan');
+    await page.uncheck('#setWBal', { timeout: 2000 });
+    await page.waitForFunction(() => (window.__widget.at(-1) || {}).show === false, null, { timeout: 4000 });
+    ok((await potret()).total === '••••••', 'saldo widget disembunyikan lewat saklar');
+    await page.check('#setWBal');
+    await page.waitForFunction(() => (window.__widget.at(-1) || {}).show === true, null, { timeout: 4000 });
+    ok(txt.includes('tekan lama layar utama'), 'petunjuk memasang widget ada');
+  } catch (e) { ok(false, 'saklar widget: ' + e.message.split('\n')[0]); }
 
   // cadangan JSON
   await page.click('[data-act="backup-now"]');

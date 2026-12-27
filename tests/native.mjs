@@ -45,7 +45,7 @@ t('prepare menyalin persis berkas di SHELL sw.js dan tidak membawa tes atau alat
 t('patch: nomor versi, lint, tema, warna, dan ikon', () => {
   const { a, res } = fakeAndroid();
   const done = patchAndroid(a, opts);
-  assert.deepEqual(done, ['versi', 'lint', 'tema', 'warna', 'ikon', 'plugin', 'queries', 'res', 'izin']);
+  assert.deepEqual(done, ['versi', 'lint', 'tema', 'warna', 'ikon', 'plugin', 'queries', 'res', 'izin', 'widget']);
   const g = rd(join(a, 'app/build.gradle'));
   assert.match(g, /versionCode 42\b/); assert.match(g, /versionName "1\.2\.3"/);
   assert.match(g, /lint \{\s+checkReleaseBuilds false\s+abortOnError false\s+\}/);
@@ -116,7 +116,7 @@ t('patch: ikon dan izin notifikasi terpasang tanpa penggandaan', () => {
 
 t('patch: skrip mengetahui bagian wajib yang belum terpasang', () => {
   const { a } = fakeAndroid();
-  assert.equal(missing(a).length, 3, 'sebelum ditambal: MainActivity, manifest, ikon');
+  assert.equal(missing(a).length, 4, 'sebelum ditambal: MainActivity, manifest, ikon, tata letak widget');
   patchAndroid(a, opts);
   assert.deepEqual(missing(a), []);
 });
@@ -129,6 +129,42 @@ t('patch: semua aplikasi uang didaftarkan di <queries> supaya terlihat di Androi
   const blok = /<queries>[\s\S]*<\/queries>/.exec(m)[0];
   for (const pkg of APPS.flatMap(x => x.pkgs)) assert.equal(count(blok, new RegExp('<package android:name="' + pkg.replace(/\./g, '\\.') + '" />', 'g')), 1, pkg);
   assert.ok(m.indexOf('</queries>') < m.indexOf('</manifest>') && m.trim().endsWith('</manifest>'));
+});
+
+// Pemeriksaan XML sederhana: tiap tag pembuka punya penutupnya dengan urutan yang benar.
+const xmlOk = (s, name) => {
+  const stack = [];
+  for (const m of s.replace(/<!--[\s\S]*?-->|<\?[\s\S]*?\?>/g, '').matchAll(/<(\/?)([\w.:-]+)((?:\s+[\w.:-]+\s*=\s*"[^"<]*")*)\s*(\/?)>|<|>/g)) {
+    if (!m[2]) assert.fail(name + ': tag tidak terbentuk di sekitar ' + s.slice(m.index - 20, m.index + 20));
+    if (m[1]) assert.equal(stack.pop(), m[2], name + ': penutup tidak cocok </' + m[2] + '>');
+    else if (!m[4]) stack.push(m[2]);
+  }
+  assert.deepEqual(stack, [], name + ': tag belum ditutup');
+};
+
+t('patch: widget terpasang tanpa penggandaan, XML terbentuk baik, dan semua rujukan res ada', () => {
+  const { a, res, java, manifest } = fakeAndroid();
+  patchAndroid(a, opts); patchAndroid(a, opts);
+  const m = rd(manifest);
+  assert.equal(count(m, /android\.appwidget\.provider/g), 1);
+  assert.equal(count(m, /android:name="\.BukuKasWidget"/g), 1);
+  const app = /<application[\s\S]*<\/application>/.exec(m)[0];
+  assert.match(app, /BukuKasWidget[\s\S]*android\.appwidget\.action\.APPWIDGET_UPDATE/, 'receiver harus di dalam <application>');
+  xmlOk(m, 'manifest');
+  const files = readdirSync(join(root, 'native/android-src/res'), { recursive: true }).filter(f => f.endsWith('.xml'));
+  for (const f of files) xmlOk(rd(join(res, f)), f);
+  const semua = files.map(f => rd(join(res, f))).join('\n') + m + readdirSync(join(root, 'native/android-src/java')).map(f => rd(join(java, f))).join('\n');
+  const ada = (jenis, nama) => jenis === 'id' ? semua.includes('@+id/' + nama)
+    : jenis === 'string' || jenis === 'color' ? files.some(f => rd(join(res, f)).includes('<' + jenis + ' name="' + nama + '"'))
+      : files.some(f => f.replace(/\\/g, '/').match(new RegExp('^' + jenis + '(-\\w+)?/' + nama + '\\.xml$')));
+  const rujukan = [...semua.matchAll(/R\.(id|layout|string|drawable|xml)\.(\w+)|@(layout|string|drawable|xml|color)\/(bukukas\w*|ic_stat\w*)/g)].map(x => [x[1] || x[3], x[2] || x[4]]);
+  assert.ok(rujukan.length > 10, 'rujukan tidak terbaca');
+  for (const [jenis, nama] of rujukan) assert.ok(ada(jenis, nama), 'res tidak ada: ' + jenis + '/' + nama);
+  const night = rd(join(res, 'values-night/bukukas_widget_colors.xml')), day = rd(join(res, 'values/bukukas_widget_colors.xml'));
+  assert.deepEqual([...night.matchAll(/<color name="(\w+)"/g)].map(x => x[1]), [...day.matchAll(/<color name="(\w+)"/g)].map(x => x[1]), 'warna gelap dan terang harus sepasang');
+  const provider = rd(join(java, 'BukuKasWidget.java')), plugin = rd(join(java, 'BukuKasPlugin.java'));
+  assert.ok(seimbang(provider) && seimbang(plugin), 'kurung Java tidak seimbang');
+  assert.match(plugin, /@PluginMethod\s+public void setWidgetData\(PluginCall call\)/);
 });
 
 t('ikon peluncur lengkap untuk lima kerapatan layar', () => {

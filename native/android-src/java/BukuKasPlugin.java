@@ -1,6 +1,7 @@
 package com.axellaja.bukukas;
 
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -38,5 +39,18 @@ public class BukuKasPlugin extends Plugin {
         JSObject result = new JSObject();
         result.put("opened", opened);
         call.resolve(result);
+    }
+
+    // Menyimpan potret untuk widget layar utama lalu menggambar ulang widgetnya.
+    @PluginMethod
+    public void setWidgetData(PluginCall call) {
+        String json = call.getString("json");
+        if (json == null) {
+            call.reject("json kosong");
+            return;
+        }
+        getContext().getSharedPreferences(BukuKasWidget.PREFS, Context.MODE_PRIVATE).edit().putString(BukuKasWidget.KEY, json).apply();
+        BukuKasWidget.refresh(getContext());
+        call.resolve();
     }
 }

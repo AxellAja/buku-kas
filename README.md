@@ -27,6 +27,7 @@ Ada dua tema retro: **Klasik** (abu-abu perak, teal, dan bilah judul biru ala Wi
 - **Urungkan hapus**: menghapus perlu dua ketukan, lalu pemberitahuan menawarkan tombol **Urungkan** (juga Ctrl atau Cmd+Z) untuk transaksi, target, tagihan, utang, aset, dan anggaran yang dikosongkan.
 - **Pengingat** di Beranda: tagihan dan utang yang segera jatuh tempo, saldo dompet yang menipis, anggaran hampir habis, dan cadangan data yang sudah lama. Batas saldo menipis diatur di Pengaturan, bagian **Pengingat** (kosong berarti mati). Tombol **Lihat** membuka dompetnya, tempat saldonya bisa langsung dicocokkan.
 - **Notifikasi ponsel** (aplikasi Android): nyalakan di Pengaturan, bagian **Pengingat**. Pengingat muncul H-1 dan hari-H pukul 09.00 untuk tagihan dan pemasukan berulang yang tidak dicatat otomatis serta utang dan piutang, pada pukul 09.00 terdekat bila ada yang terlambat atau saldo di bawah batas, pukul 20.00 untuk mengingatkan mencatat (pilihan), dan tiap 7 hari untuk cadangan. Nominal tidak ditampilkan bila *Sembunyikan semua angka* aktif.
+- **Widget layar utama** (aplikasi Android): saldo semua dompet, pengeluaran bulan ini, dan sampai tiga tagihan, utang, atau saldo menipis terdekat. Pasang dengan menekan lama layar utama ponsel, pilih **Widget**, lalu **Buku Kas**; ketuk widget untuk membuka aplikasi. Saldo bisa disembunyikan lewat Pengaturan, bagian **Tampilan** (*Tampilkan saldo di widget*), dan ikut tersembunyi bila *Sembunyikan semua angka* aktif. Isinya diperbarui setiap kali aplikasi dipakai.
 - **Cadangan dan pulihkan** lewat berkas JSON, tombol sembunyikan angka, dan data contoh untuk mencoba.
 
 ## Pasang dan pakai offline
@@ -44,7 +45,7 @@ Di Android, tekan lama ikon aplikasi untuk pintasan **Catat transaksi**.
 
 ## Aplikasi Android (APK)
 
-Selain versi web, ada file **APK** untuk dipasang seperti aplikasi biasa. Isinya sama dengan versi web, ditambah tombol buka aplikasi bank atau e-wallet dan notifikasi. Semua berkas ada di dalam aplikasi, jadi tidak perlu GitHub Pages dan tidak butuh internet sama sekali.
+Selain versi web, ada file **APK** untuk dipasang seperti aplikasi biasa. Isinya sama dengan versi web, ditambah tombol buka aplikasi bank atau e-wallet, notifikasi, dan widget. Semua berkas ada di dalam aplikasi, jadi tidak perlu GitHub Pages dan tidak butuh internet sama sekali.
 
 1. Di HP, buka https://github.com/AxellAja/buku-kas/releases/latest lalu unduh **Buku-Kas.apk**.
 2. Buka berkas yang terunduh. Kalau Android menanyakan, izinkan pemasangan dari sumber itu (browser atau aplikasi Berkas). Kalau Play Protect memperingatkan karena aplikasinya tidak dari Play Store, pilih pasang saja.
@@ -122,12 +123,12 @@ index.html            kerangka halaman
 sw.js                 service worker (simpan semua berkas untuk offline)
 manifest.webmanifest  data pemasangan aplikasi
 css/                  retro.css (tema dan komponen), app.css (tata letak layar)
-js/                   store, calc, parse (catat cepat), notify (jadwal notifikasi), tampilan per layar
+js/                   store, calc, parse (catat cepat), notify (jadwal notifikasi), widget, tampilan per layar
 fonts/                huruf bitmap dan teks, beserta lisensinya
 icons/                ikon aplikasi
 tests/                tes logika, daftar offline, pembungkus Android, dan browser
 tools/                pembuat ikon
-native/               pembungkus Android (Capacitor): konfigurasi, ikon, skrip, serta kode Java dan gambar di android-src/
+native/               pembungkus Android (Capacitor): konfigurasi, ikon, skrip, serta kode Java, tata letak widget, dan gambar di android-src/
 .github/workflows/    android.yml: membangun dan menerbitkan APK
 ```
 

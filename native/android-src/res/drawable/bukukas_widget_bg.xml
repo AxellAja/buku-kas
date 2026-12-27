@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Jendela timbul gaya lama: atas-kiri terang, bawah-kanan gelap. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle"><solid android:color="@color/bukukas_w_dk" /></shape>
+    </item>
+    <item android:bottom="1dp" android:right="1dp">
+        <shape android:shape="rectangle"><solid android:color="@color/bukukas_w_hi" /></shape>
+    </item>
+    <item android:left="1dp" android:top="1dp" android:right="1dp" android:bottom="1dp">
+        <shape android:shape="rectangle"><solid android:color="@color/bukukas_w_sh" /></shape>
+    </item>
+    <item android:left="1dp" android:top="1dp" android:right="2dp" android:bottom="2dp">
+        <shape android:shape="rectangle"><solid android:color="@color/bukukas_w_face" /></shape>
+    </item>
+</layer-list>

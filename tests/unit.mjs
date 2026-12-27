@@ -13,6 +13,7 @@ const IO = await import('../js/io.js');
 const A = await import('../js/apps.js');
 const R = await import('../js/reconcile.js');
 const N = await import('../js/notify.js');
+const Wg = await import('../js/widget.js');
 
 let ok = 0;
 const t = (name, fn) => { try { fn(); ok++; console.log('ok   ' + name); } catch (e) { console.error('GAGAL ' + name + '\n     ' + e.message); process.exitCode = 1; } };
@@ -729,6 +730,64 @@ await ta('web: tidak melakukan apa pun', async () => {
   assert.deepEqual(await N.syncNotifications(DUA(), PAGI), { ok: false, scheduled: 0, reason: 'unsupported' });
   assert.equal(await N.enableNotifications(), 'unsupported');
   assert.equal(await N.sendSample(PAGI), 'unsupported');
+});
+
+// ---- widget Android ----
+const widgetData = (set = {}) => notif({
+  wallets: [{ id: 'w', name: 'Tunai', start: 500000 }, { id: 'b', name: 'BCA', start: 20000 }],
+  tx: [{ id: 't1', type: 'out', amount: 18000, wallet: 'w', date: '2026-12-19', cat: 'Makan' }, { id: 't0', type: 'out', amount: 9999, wallet: 'w', date: '2026-11-30' }],
+  recurring: [tagihan('r1', 'Netflix', '2026-12-28'), tagihan('r2', 'Listrik', '2026-12-18'), tagihan('r3', 'Gaji', '2026-12-25', { type: 'in', amount: 7500000 }), tagihan('r4', 'Otomatis', '2026-12-21', { auto: true })],
+  debts: [{ id: 'd1', kind: 'utang', person: 'Budi', amount: 100000, date: '2026-12-01', due: '2026-12-22' }]
+}, Object.assign({ lowAt: 50000, wBal: true }, set));
+
+t('potret widget: saldo dompet, keluar bulan ini, dan 3 pengingat terdekat', () => {
+  const p = Wg.widgetSnapshot(widgetData(), '2026-12-20', 1234);
+  assert.equal(p.v, 1); assert.equal(p.ts, 1234); assert.equal(p.show, true);
+  assert.equal(p.total, 'Rp 492.001');
+  assert.equal(p.month, 'Keluar Des Rp 18.000');
+  assert.deepEqual(p.lines, ['Terlambat 18 Des · Listrik · Rp 186.000', '22 Des · Utang Budi · Rp 100.000', '25 Des · Gaji · +Rp 7.500.000']);
+});
+
+t('potret widget: saldo menipis mengisi baris yang kosong', () => {
+  const s = widgetData();
+  s.recurring = [tagihan('r1', 'Netflix', '2026-12-28')]; s.debts = [];
+  assert.deepEqual(Wg.widgetSnapshot(s, '2026-12-20').lines, ['28 Des · Netflix · Rp 186.000', 'BCA menipis · Rp 20.000']);
+});
+
+t('potret widget: angka disembunyikan atau saldo dimatikan tidak membocorkan nominal', () => {
+  for (const [set, pesan] of [[{ hide: true }, 'Angka disembunyikan'], [{ wBal: false }, 'Saldo disembunyikan. Atur di Pengaturan']]) {
+    const s = widgetData(set);
+    s.recurring = [tagihan('r1', 'Netflix', '2026-12-28')];
+    const p = Wg.widgetSnapshot(s, '2026-12-20');
+    assert.equal(p.show, false);
+    assert.equal(p.total, '••••••');
+    assert.equal(p.month, pesan);
+    assert.deepEqual(p.lines, ['22 Des · Utang Budi', '28 Des · Netflix', 'BCA menipis']);
+    assert.ok(!/Rp|\d{1,3}\.\d{3}|492001/.test(JSON.stringify(p)), 'bocor: ' + JSON.stringify(p));
+  }
+});
+
+t('potret widget: tanpa dompet', () => {
+  const p = Wg.widgetSnapshot(notif({}, { wBal: true }), '2026-12-20');
+  assert.deepEqual([p.total, p.month, p.lines], ['Belum ada dompet', '', []]);
+});
+
+t('data lama: saldo widget tampil secara bawaan', () => {
+  mem.clear();
+  mem.set(S.KEY, JSON.stringify({ v: 2, wallets: [], tx: [], settings: { theme: 'auto', hide: false, lastBackup: '', onboarded: true } }));
+  S.load();
+  assert.equal(st().settings.wBal, true);
+});
+
+await ta('potret widget didorong ke plugin, galat ditelan, di web tidak apa-apa', async () => {
+  const calls = [];
+  globalThis.window = { Capacitor: { Plugins: { BukuKas: { setWidgetData: async o => { calls.push(JSON.parse(o.json)); } } } } };
+  await Wg.pushWidget(widgetData(), '2026-12-20', 5);
+  assert.deepEqual(calls, [Wg.widgetSnapshot(widgetData(), '2026-12-20', 5)]);
+  window.Capacitor.Plugins.BukuKas.setWidgetData = async () => { throw new Error('not implemented'); };
+  await Wg.pushWidget(widgetData(), '2026-12-20', 5);
+  delete globalThis.window;
+  await Wg.pushWidget(widgetData(), '2026-12-20', 5);
 });
 
 console.log(`\n${ok} kelompok uji lulus` + (process.exitCode ? ', ada yang gagal' : ''));

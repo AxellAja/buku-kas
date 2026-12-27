@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bukukas_widget_title">Buku Kas</string>
+    <string name="bukukas_widget_empty">Buka Buku Kas dulu</string>
+    <string name="bukukas_widget_desc">Saldo dan pengingat terdekat dari Buku Kas</string>
+</resources>

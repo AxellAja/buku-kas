@@ -55,6 +55,12 @@ function dataBlock(s) {
     <p class="hint" style="margin-top:6px">CSV memakai pemisah titik koma dan terbaca rapi di Excel versi Indonesia atau Google Sheets.</p>`;
 }
 
+// Saklar dan petunjuk widget; hanya ada di aplikasi Android.
+function widgetBlock(s) {
+  return `<label class="check"><input type="checkbox" id="setWBal" data-chg="set-wbal"${s.settings.wBal ? ' checked' : ''}><span>Tampilkan saldo di widget</span></label>
+    <p class="hint" style="margin-top:6px">Pasang widget: tekan lama layar utama ponsel, pilih Widget, lalu Buku Kas.</p>`;
+}
+
 function remindBlock(s) {
   return `${amtField('setLow', 'Ingatkan bila saldo dompet di bawah', s.settings.lowAt)}
     <div class="actions"><button type="button" class="btn" data-act="low-save">Simpan batas</button></div>
@@ -99,7 +105,7 @@ export function renderSettings(s) {
   return head('Pengaturan dan data') +
     win('Tampilan', `${seg([['auto', 'Otomatis'], ['light', 'Klasik'], ['dark', 'Arcade']], th, 'set-theme')}
       <p class="hint" style="margin:-4px 0 10px">Klasik: teal dan abu-abu ala desktop 90-an. Arcade: ungu malam dengan warna neon. Otomatis mengikuti pengaturan perangkat.</p>
-      <label class="check"><input type="checkbox" id="setHide" data-chg="set-hide"${s.settings.hide ? ' checked' : ''}><span>Sembunyikan semua angka</span></label>`) +
+      <label class="check"><input type="checkbox" id="setHide" data-chg="set-hide"${s.settings.hide ? ' checked' : ''}><span>Sembunyikan semua angka</span></label>${ENV.native ? widgetBlock(s) : ''}`) +
     win('Pengingat', remindBlock(s)) +
     win('Mode offline', offlineBlock()) +
     win('Data dan cadangan', dataBlock(s)) +
@@ -173,6 +179,7 @@ export const acts = {
 export const chg = {
   'restore-file': el => { pickRestore(el); },
   'set-hide': el => { store.setSettings({ hide: el.checked }); },
+  'set-wbal': el => { store.setSettings({ wBal: el.checked }); },
   'n-toggle': el => { toggleNotif(el); }
 };
 export const enter = { setLow: () => acts['low-save']() };

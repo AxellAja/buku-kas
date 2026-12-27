@@ -12,6 +12,7 @@ import * as pages from './view-pages.js';
 import * as settings from './view-settings.js';
 import { ENV } from './env.js';
 import { syncNotifications } from './notify.js';
+import { pushWidget } from './widget.js';
 
 let reg = null, deferred = null, updateRequested = false, errDismissed = false;
 
@@ -152,7 +153,7 @@ function wire() {
   window.addEventListener('storage', e => { if (e.key === store.KEY && !store.isDemo()) store.reloadFromStorage(); });
   window.addEventListener('online', chrome);
   window.addEventListener('offline', chrome);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); planReminders(0); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); planReminders(0); planWidget(0); });
   const mq = matchMedia('(prefers-color-scheme: dark)');
   if (mq.addEventListener) mq.addEventListener('change', applyTheme);
 }
@@ -179,6 +180,14 @@ function planReminders(delay = 1500) {
     store.setSettings({ nOn: false });
     toast('Izin notifikasi belum ada, jadi notifikasi dimatikan. Nyalakan lagi di Pengaturan.', { ms: 7000 });
   }, delay);
+}
+
+// Widget Android: potret ringkas dikirim sesaat sesudah data berubah, saat aplikasi dibuka, dan saat ditinggalkan.
+let widgetT = 0;
+function planWidget(delay = 1000) {
+  if (!ENV.native) return;
+  clearTimeout(widgetT);
+  widgetT = setTimeout(() => { if (!store.isDemo()) pushWidget(store.state()); }, delay);
 }
 
 // ---------- offline dan pemasangan ----------
@@ -219,12 +228,14 @@ function boot() {
   initNav();
   store.subscribe(render);
   store.subscribe(() => planReminders());
+  store.subscribe(() => planWidget());
   wire();
   const n = store.runAuto();
   render();
   if (n) toast(n + ' transaksi berulang dicatat otomatis');
   setInterval(tick, 60000);
   planReminders(0);
+  planWidget(0);
   initSW();
   // Pintasan "Catat" dari ikon aplikasi: alamat berakhiran ?add=1
   if (new URLSearchParams(location.search).get('add') === '1') {

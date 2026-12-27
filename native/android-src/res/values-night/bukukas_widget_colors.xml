@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bukukas_w_face">#2D2552</color>
+    <color name="bukukas_w_hi">#8070BE</color>
+    <color name="bukukas_w_sh">#1B1438</color>
+    <color name="bukukas_w_dk">#07041A</color>
+    <color name="bukukas_w_title">#5B1A8E</color>
+    <color name="bukukas_w_title_ink">#FFFFFF</color>
+    <color name="bukukas_w_ink">#F4EEFF</color>
+    <color name="bukukas_w_lcd">#0A1A12</color>
+    <color name="bukukas_w_lcd_ink">#6BFFB0</color>
+</resources>

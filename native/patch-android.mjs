@@ -1,8 +1,8 @@
 // Menyesuaikan proyek Android hasil `npx cap add android` supaya cocok untuk Buku Kas:
 // nomor versi, warna, ikon peluncur, layar pembuka, tema bilah status, plugin Android milik Buku Kas
-// (sumbernya di android-src/), ikon dan izin notifikasi, dan daftar aplikasi yang boleh dibuka.
+// (sumbernya di android-src/), ikon dan izin notifikasi, daftar aplikasi yang boleh dibuka, dan widget.
 // Perubahan tampilan bersifat opsional: kalau berkas bawaan Capacitor berbeda dari dugaan, perubahan itu
-// dilewati. Plugin, daftar aplikasi, dan ikon notifikasi wajib terpasang; kalau tidak, skrip berhenti.
+// dilewati. Plugin, daftar aplikasi, ikon notifikasi, dan widget wajib terpasang; kalau tidak, skrip berhenti.
 // Jalankan dari folder native/: node patch-android.mjs   (nomor versi dari env VERSION_CODE)
 import { readFileSync, writeFileSync, existsSync, readdirSync, copyFileSync, rmSync, statSync, mkdirSync } from 'node:fs';
 import { join, dirname, extname, basename } from 'node:path';
@@ -98,7 +98,7 @@ export function patchAndroid(androidDir, { versionCode = 1, versionName = '1.0.0
     ? s.replace(/[ \t]*<!-- bukukas:queries -->[\s\S]*?<\/queries>\n/, queries)
     : s.replace('</manifest>', queries + '</manifest>'))) done.push('queries');
 
-  // 7. Berkas res milik Buku Kas (ikon notifikasi).
+  // 7. Berkas res milik Buku Kas (ikon notifikasi dan widget).
   if (isApp) {
     const copied = files(join(SRC, 'res')).filter(f => {
       const to = join(res, f), text = readFileSync(join(SRC, 'res', f), 'utf8');
@@ -113,14 +113,21 @@ export function patchAndroid(androidDir, { versionCode = 1, versionName = '1.0.0
     const perlu = ['POST_NOTIFICATIONS', 'RECEIVE_BOOT_COMPLETED'].filter(p => !s.includes('"android.permission.' + p + '"'));
     return s.replace('</manifest>', perlu.map(p => '    <uses-permission android:name="android.permission.' + p + '" />\n').join('') + '</manifest>');
   })) done.push('izin');
+
+  // 9. Widget layar utama: penerimanya di dalam <application>; Java dan res-nya disalin di atas.
+  const receiver = '        <!-- bukukas:widget -->\n        <receiver android:name=".BukuKasWidget" android:exported="false">\n            <intent-filter>\n                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n            </intent-filter>\n            <meta-data android:name="android.appwidget.provider" android:resource="@xml/bukukas_widget_info" />\n        </receiver>\n';
+  if (isApp && edit(manifest, s => s.includes('<!-- bukukas:widget -->')
+    ? s.replace(/[ \t]*<!-- bukukas:widget -->[\s\S]*?<\/receiver>\n/, receiver)
+    : s.replace(/([ \t]*)<\/application>/, receiver + '$1</application>'))) done.push('widget');
   return done;
 }
 
 // Bagian wajib yang belum terpasang. Dipakai saat dijalankan dari baris perintah.
 export function missing(androidDir) {
-  const main = join(androidDir, 'app', 'src', 'main');
-  return [[mainActivity(javaSources(androidDir)), 'registerPlugin(BukuKasPlugin.class)'], [join(main, 'AndroidManifest.xml'), '<!-- bukukas:queries -->'], [join(main, 'res', 'drawable', 'ic_stat_bukukas.xml'), '<vector']]
-    .filter(([f, s]) => !existsSync(f) || !readFileSync(f, 'utf8').includes(s)).map(([f]) => f);
+  const main = join(androidDir, 'app', 'src', 'main'), manifest = join(main, 'AndroidManifest.xml');
+  const wajib = [[mainActivity(javaSources(androidDir)), 'registerPlugin(BukuKasPlugin.class)'], [manifest, '<!-- bukukas:queries -->'], [manifest, '<!-- bukukas:widget -->'],
+    [join(main, 'res', 'drawable', 'ic_stat_bukukas.xml'), '<vector'], [join(main, 'res', 'layout', 'bukukas_widget.xml'), '<LinearLayout']];
+  return [...new Set(wajib.filter(([f, s]) => !existsSync(f) || !readFileSync(f, 'utf8').includes(s)).map(([f]) => f))];
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
@@ -132,5 +139,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const done = patchAndroid(androidDir, { versionCode: code, versionName: pkg.version, iconsDir: join(here, 'icons') });
   console.log('Penyesuaian Android (versi ' + pkg.version + ', kode ' + code + '): ' + (done.join(', ') || 'tidak ada'));
   const gagal = missing(androidDir);
-  if (gagal.length) { console.error('Plugin Android, daftar aplikasi, atau ikon notifikasi tidak terpasang (templat Capacitor berubah?): ' + gagal.join(', ')); process.exit(1); }
+  if (gagal.length) { console.error('Plugin Android, daftar aplikasi, ikon notifikasi, atau widget tidak terpasang (templat Capacitor berubah?): ' + gagal.join(', ')); process.exit(1); }
 }
