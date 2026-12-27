@@ -598,19 +598,21 @@ t('utang lunas tidak diingatkan', () => {
   assert.deepEqual(N.planNotifications(notif({ debts, tx }, { nDebts: false }), PAGI), []);
 });
 
-t('terlambat sekali: besok pukul 09:00', () => {
+t('terlambat: pukul 09:00 berikutnya (hari ini bila belum lewat)', () => {
   const s = notif({ recurring: [tagihan('r1', 'Listrik', '2026-12-18')], debts: [{ id: 'd1', kind: 'utang', person: 'Budi', amount: 100000, date: '2026-12-01', due: '2026-12-10' }] });
   const p = N.planNotifications(s, PAGI);
-  assert.deepEqual(ringkas(p).map(x => [x[0], x[1], x[3], x[4]]).sort(), [['bill', 'Tagihan terlambat: Listrik', 21, 9], ['debt', 'Utang terlambat', 21, 9]]);
+  assert.deepEqual(ringkas(p).map(x => [x[0], x[1], x[3], x[4]]).sort(), [['bill', 'Tagihan terlambat: Listrik', 20, 9], ['debt', 'Utang terlambat', 20, 9]]);
   assert.equal(p.find(x => x.kind === 'debt').body, 'Ke Budi, sisa Rp 100.000, jatuh tempo 10 Des');
   assert.equal(p.find(x => x.kind === 'bill').body, 'Rp 186.000, jatuh tempo 18 Des');
+  assert.deepEqual(N.planNotifications(s, new Date(2026, 11, 20, 9, 30)).map(x => x.at.getDate()), [21, 21], 'sudah lewat 09:00');
 });
 
-t('saldo menipis besok pagi', () => {
+t('saldo menipis pukul 09:00 berikutnya', () => {
   const wallets = [{ id: 'a', name: 'Tunai', start: 10000 }, { id: 'b', name: 'BCA', start: 200000 }];
   const p = N.planNotifications(notif({ wallets }, { lowAt: 50000 }), PAGI);
-  assert.deepEqual(ringkas(p), [['low', 'Saldo menipis', 12, 21, 9]]);
+  assert.deepEqual(ringkas(p), [['low', 'Saldo menipis', 12, 20, 9]]);
   assert.equal(p[0].body, 'Tunai di bawah Rp 50.000');
+  assert.deepEqual(ringkas(N.planNotifications(notif({ wallets }, { lowAt: 50000 }), new Date(2026, 11, 20, 10, 0))), [['low', 'Saldo menipis', 12, 21, 9]]);
   const banyak = ['A', 'B', 'C', 'D', 'E'].map((n, i) => ({ id: n, name: n, start: i }));
   assert.equal(N.planNotifications(notif({ wallets: banyak }, { lowAt: 50000 }), PAGI)[0].body, 'A, B, C dan 2 lainnya di bawah Rp 50.000');
   assert.deepEqual(N.planNotifications(notif({ wallets }, { lowAt: 0 }), PAGI), []);
@@ -708,6 +710,19 @@ await ta('izin ditolak: tidak menjadwalkan dan melaporkan alasan', async () => {
   const c2 = tiruan();
   assert.equal(await N.sendSample(PAGI), 'ok');
   assert.equal(c2.at(-1)[1][0].id, N.SAMPLE_ID);
+});
+
+await ta('kanal tidak didukung (Android di bawah 8): tetap dijadwalkan', async () => {
+  const calls = tiruan();
+  window.Capacitor.Plugins.LocalNotifications.createChannel = async () => { throw new Error('unavailable'); };
+  assert.deepEqual(await N.syncNotifications(DUA(), PAGI), { ok: true, scheduled: 2 });
+  assert.ok(calls.some(c => c[0] === 'schedule'));
+  assert.equal(await N.sendSample(PAGI), 'ok');
+});
+
+await ta('izin hilang dilaporkan walau belum ada yang perlu dijadwalkan', async () => {
+  tiruan('prompt');
+  assert.deepEqual(await N.syncNotifications(notif(), PAGI), { ok: false, scheduled: 0, reason: 'denied' });
 });
 
 await ta('web: tidak melakukan apa pun', async () => {

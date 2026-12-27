@@ -167,11 +167,18 @@ function tick() {
 }
 
 // Notifikasi Android dipasang ulang sesaat sesudah data berubah, juga saat aplikasi dibuka atau ditinggalkan.
+// Saklar yang menyala tanpa izin (ponsel baru sesudah cadangan dipulihkan, atau izinnya dicabut) dimatikan dan diberi tahu.
 let remindT = 0;
 function planReminders(delay = 1500) {
   if (!ENV.native) return;
   clearTimeout(remindT);
-  remindT = setTimeout(() => { if (!store.isDemo()) syncNotifications(store.state()); }, delay);
+  remindT = setTimeout(async () => {
+    if (store.isDemo()) return;
+    const r = await syncNotifications(store.state());
+    if (r.reason !== 'denied' || store.isDemo() || !store.state().settings.nOn) return;
+    store.setSettings({ nOn: false });
+    toast('Izin notifikasi belum ada, jadi notifikasi dimatikan. Nyalakan lagi di Pengaturan.', { ms: 7000 });
+  }, delay);
 }
 
 // ---------- offline dan pemasangan ----------

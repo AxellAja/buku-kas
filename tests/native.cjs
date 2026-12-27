@@ -156,6 +156,17 @@ const ok = (c, m) => { if (c) console.log('ok   ' + m); else { fails++; console.
     await page.click('[data-act="page-back"]');
   } catch (e) { ok(false, 'alur notifikasi: ' + e.message.split('\n')[0]); }
 
+  // saklar menyala tanpa izin (mis. sesudah cadangan dipulihkan di ponsel baru): tidak boleh diam-diam tetap menyala
+  try {
+    await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('bukukas.v2')); d.settings.nOn = true; localStorage.setItem('bukukas.v2', JSON.stringify(d)); });
+    await page.reload();
+    await page.waitForSelector('#view .win');
+    await page.waitForFunction(() => document.getElementById('toast').textContent.startsWith('Izin notifikasi belum ada'), null, { timeout: 4000 });
+    await page.click('#startBtn'); await page.click('[data-act="go"][data-v="settings"]');
+    await page.waitForSelector('#nOn');
+    ok(!(await page.isChecked('#nOn')), 'izin tidak ada: saklar dimatikan dan pengguna diberi tahu');
+  } catch (e) { ok(false, 'izin hilang: ' + e.message.split('\n')[0]); }
+
   ok(errs.length === 0, 'tidak ada galat konsol' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close(); await s.close();
   console.log(fails ? `\n${fails} pemeriksaan gagal` : '\nsemua pemeriksaan lulus');
