@@ -165,6 +165,15 @@ t('patch: widget terpasang tanpa penggandaan, XML terbentuk baik, dan semua ruju
   const provider = rd(join(java, 'BukuKasWidget.java')), plugin = rd(join(java, 'BukuKasPlugin.java'));
   assert.ok(seimbang(provider) && seimbang(plugin), 'kurung Java tidak seimbang');
   assert.match(plugin, /@PluginMethod\s+public void setWidgetData\(PluginCall call\)/);
+  // nominal tidak boleh terpotong: kolom nama yang menyusut, kolom nominal selalu utuh; total mengecil sendiri
+  const tata = rd(join(res, 'layout/bukukas_widget.xml'));
+  const elemen = id => new RegExp('<TextView[^>]*android:id="@\\+id/' + id + '"[^>]*/>').exec(tata)?.[0] || assert.fail('tidak ada ' + id);
+  for (const i of [1, 2, 3]) {
+    assert.match(elemen('w_name' + i), /layout_width="0dp"[\s\S]*ellipsize="end"|ellipsize="end"[\s\S]*layout_width="0dp"/);
+    assert.match(elemen('w_amt' + i), /layout_width="wrap_content"/);
+    assert.doesNotMatch(elemen('w_amt' + i), /ellipsize/);
+  }
+  assert.match(elemen('w_total'), /autoSizeTextType="uniform"/);
 });
 
 t('ikon peluncur lengkap untuk lima kerapatan layar', () => {

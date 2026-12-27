@@ -745,31 +745,31 @@ t('potret widget: saldo dompet, keluar bulan ini, dan 3 pengingat terdekat', () 
   assert.equal(p.v, 1); assert.equal(p.ts, 1234); assert.equal(p.show, true);
   assert.equal(p.total, 'Rp 492.001');
   assert.equal(p.month, 'Keluar Des Rp 18.000');
-  assert.deepEqual(p.lines, ['Terlambat 18 Des · Listrik · Rp 186.000', '22 Des · Utang Budi · Rp 100.000', '25 Des · Gaji · +Rp 7.500.000']);
+  assert.deepEqual(p.lines, [{ label: 'Terlambat 18 Des · Listrik', amount: 'Rp 186.000' }, { label: '22 Des · Utang Budi', amount: 'Rp 100.000' }, { label: '25 Des · Gaji', amount: '+Rp 7.500.000' }]);
 });
 
 t('potret widget: saldo menipis mengisi baris yang kosong', () => {
   const s = widgetData();
   s.recurring = [tagihan('r1', 'Netflix', '2026-12-28')]; s.debts = [];
-  assert.deepEqual(Wg.widgetSnapshot(s, '2026-12-20').lines, ['28 Des · Netflix · Rp 186.000', 'BCA menipis · Rp 20.000']);
+  assert.deepEqual(Wg.widgetSnapshot(s, '2026-12-20').lines, [{ label: '28 Des · Netflix', amount: 'Rp 186.000' }, { label: 'BCA menipis', amount: 'Rp 20.000' }]);
 });
 
 t('potret widget: angka disembunyikan atau saldo dimatikan tidak membocorkan nominal', () => {
-  for (const [set, pesan] of [[{ hide: true }, 'Angka disembunyikan'], [{ wBal: false }, 'Saldo disembunyikan. Atur di Pengaturan']]) {
+  for (const [set, pesan] of [[{ hide: true }, 'Angka disembunyikan'], [{ wBal: false }, 'Saldo disembunyikan']]) {
     const s = widgetData(set);
     s.recurring = [tagihan('r1', 'Netflix', '2026-12-28')];
     const p = Wg.widgetSnapshot(s, '2026-12-20');
     assert.equal(p.show, false);
     assert.equal(p.total, '••••••');
     assert.equal(p.month, pesan);
-    assert.deepEqual(p.lines, ['22 Des · Utang Budi', '28 Des · Netflix', 'BCA menipis']);
+    assert.deepEqual(p.lines, ['22 Des · Utang Budi', '28 Des · Netflix', 'BCA menipis'].map(label => ({ label, amount: '' })));
     assert.ok(!/Rp|\d{1,3}\.\d{3}|492001/.test(JSON.stringify(p)), 'bocor: ' + JSON.stringify(p));
   }
 });
 
 t('potret widget: tanpa dompet', () => {
   const p = Wg.widgetSnapshot(notif({}, { wBal: true }), '2026-12-20');
-  assert.deepEqual([p.total, p.month, p.lines], ['Belum ada dompet', '', []]);
+  assert.deepEqual([p.total, p.month, p.lines], ['—', 'Belum ada dompet', []]);
 });
 
 t('data lama: saldo widget tampil secara bawaan', () => {
