@@ -745,7 +745,7 @@ t('potret widget: saldo dompet, keluar bulan ini, dan 3 pengingat terdekat', () 
   assert.equal(p.v, 1); assert.equal(p.ts, 1234); assert.equal(p.show, true);
   assert.equal(p.total, 'Rp 492.001');
   assert.equal(p.month, 'Keluar Des Rp 18.000');
-  assert.deepEqual(p.lines, [{ label: 'Terlambat 18 Des · Listrik', amount: 'Rp 186.000' }, { label: '22 Des · Utang Budi', amount: 'Rp 100.000' }, { label: '25 Des · Gaji', amount: '+Rp 7.500.000' }]);
+  assert.deepEqual(p.lines, [{ label: 'Telat · Listrik', amount: 'Rp 186.000' }, { label: '22 Des · Utang Budi', amount: 'Rp 100.000' }, { label: '25 Des · Gaji', amount: '+Rp 7.500.000' }]);
 });
 
 t('potret widget: saldo menipis mengisi baris yang kosong', () => {

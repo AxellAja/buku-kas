@@ -32,6 +32,7 @@
         android:autoSizeStepGranularity="1sp"
         android:autoSizeTextType="uniform"
         android:background="@color/bukukas_w_lcd"
+        android:ellipsize="end"
         android:fontFamily="monospace"
         android:gravity="right|center_vertical"
         android:maxLines="1"

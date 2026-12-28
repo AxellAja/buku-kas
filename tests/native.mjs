@@ -174,6 +174,7 @@ t('patch: widget terpasang tanpa penggandaan, XML terbentuk baik, dan semua ruju
     assert.doesNotMatch(elemen('w_amt' + i), /ellipsize/);
   }
   assert.match(elemen('w_total'), /autoSizeTextType="uniform"/);
+  assert.match(elemen('w_total'), /ellipsize="end"/, 'Android 6-7 tidak punya autosize');
 });
 
 t('ikon peluncur lengkap untuk lima kerapatan layar', () => {

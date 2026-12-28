@@ -10,13 +10,14 @@ export function widgetSnapshot(s, td = today(), now = Date.now()) {
   const show = !!s.settings.wBal && !s.settings.hide;
   const uang = n => (n < 0 ? '−' : '') + 'Rp ' + grp(n);
   const baris = (label, n, tanda = '') => ({ label, amount: show ? tanda + uang(n) : '' });
-  const kapan = (days, tgl) => (days < 0 ? 'Terlambat ' : '') + dshort(tgl);
+  // Yang terlambat cukup "Telat" lalu namanya; awalan panjang akan menghabiskan kolom nama.
+  const jadwal = (days, tgl, nama) => (days < 0 ? 'Telat' : dshort(tgl)) + ' · ' + nama;
   const snap = (total, month, lines) => ({ v: 1, ts: now, show, total, month, lines });
   if (!s.wallets.length) return snap('—', 'Belum ada dompet', []);
 
   const due = [
-    ...dueList(s, td, 30).filter(x => !x.r.auto).map(({ r, days }) => ({ days, row: baris(kapan(days, r.next) + ' · ' + r.name, r.amount, r.type === 'in' ? '+' : '') })),
-    ...debtDueList(s, td, 30).map(({ d, info, days }) => ({ days, row: baris(kapan(days, d.due) + ' · ' + (d.kind === 'utang' ? 'Utang ' : 'Piutang ') + d.person, info.left) }))
+    ...dueList(s, td, 30).filter(x => !x.r.auto).map(({ r, days }) => ({ days, row: baris(jadwal(days, r.next, r.name), r.amount, r.type === 'in' ? '+' : '') })),
+    ...debtDueList(s, td, 30).map(({ d, info, days }) => ({ days, row: baris(jadwal(days, d.due, (d.kind === 'utang' ? 'Utang ' : 'Piutang ') + d.person), info.left) }))
   ].sort((a, b) => a.days - b.days).map(x => x.row);
   const low = lowBalances(s, s.settings.lowAt).map(({ w, bal }) => baris(w.name + ' menipis', bal));
 
